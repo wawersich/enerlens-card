@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { normalizeConfig } from "../src/config";
-import { ringGeometry } from "../src/render/ring";
+import { RING_INSET_PX, ringGeometry } from "../src/render/ring";
 import { SOURCE_KEY_PREFIX, sourceSegments } from "../src/sources";
 import { ConfigError, type HomeAssistant, type RawConfig } from "../src/types";
 import { fakeMotion } from "./motion";
@@ -55,24 +55,25 @@ describe("ring.house in the configuration (R-7)", () => {
   });
 });
 
-describe("two rings in the room of one (R-7)", () => {
+describe("two rings at the house (R-7)", () => {
+  const NODE = 90;
+  const px = 100 / (NODE - 2 * RING_INSET_PX);
   const edges = (band: "full" | "outer" | "inner") => {
-    const { r, strokeWidth } = ringGeometry(90, band);
+    const { r, strokeWidth } = ringGeometry(NODE, band);
     return { outer: r + strokeWidth / 2, inner: r - strokeWidth / 2, strokeWidth };
   };
 
-  it("the outer band keeps the ring's outer edge, the inner band its inner edge", () => {
-    expect(edges("outer").outer).toBeCloseTo(edges("full").outer, 6);
-    expect(edges("inner").inner).toBeCloseTo(edges("full").inner, 6);
+  it("the outer ring lies where and as wide as the other nodes' border: the same outline", () => {
+    // The one ring is centred on the node's outer edge (K-14).
+    const contour = ringGeometry(NODE).r;
+    expect(edges("outer").outer).toBeCloseTo(contour, 6);
+    expect(edges("outer").strokeWidth).toBeCloseTo(2 * px, 6);
   });
 
-  it("both bands and their gap are exactly as wide as the one ring - the house keeps its size", () => {
+  it("the inner ring follows inside it, after a gap", () => {
     const gap = edges("outer").inner - edges("inner").outer;
-    expect(gap).toBeGreaterThan(0);
-    expect(edges("outer").strokeWidth + gap + edges("inner").strokeWidth).toBeCloseTo(
-      edges("full").strokeWidth,
-      6,
-    );
+    expect(gap).toBeCloseTo(1 * px, 6);
+    expect(edges("inner").strokeWidth).toBeCloseTo(5 * px, 6);
   });
 });
 

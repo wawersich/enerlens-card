@@ -30,13 +30,16 @@ export const RING_STROKE_PX = 11;
 export const RING_INSET_PX = -RING_STROKE_PX / 2;
 
 /**
- * Which part of the ring's room a ring takes (R-7): all of it, or one of two
- * bands when the house shows its sources outside and its consumers inside.
- * Both bands and their gap add up to RING_STROKE_PX, so the house keeps its size.
+ * Which ring a ring is (R-7): the one ring, or one of two when the house shows
+ * its sources outside and its consumers inside. The outer one is drawn where
+ * and as wide as every other node's 2 px border (styles.ts, .node), so the
+ * house has the same outline as its neighbours; the inner one lies inside it,
+ * after a gap.
  */
 export type RingBand = "full" | "outer" | "inner";
+export const RING_OUTER_STROKE_PX = 2;
 export const RING_BAND_GAP_PX = 1;
-export const RING_BAND_STROKE_PX = (RING_STROKE_PX - RING_BAND_GAP_PX) / 2;
+export const RING_INNER_STROKE_PX = 5;
 
 /** Gap between segments and the shortest arc, as fractions of the circumference
  *  (REQ R-2). A hairline segment reads as a rendering artefact; the share it
@@ -68,10 +71,15 @@ export function ringGeometry(
     const strokeWidth = RING_STROKE_PX * unit;
     return { r: 50 - strokeWidth / 2, strokeWidth };
   }
-  // Two rings share the one ring's room (R-7): the outer one keeps its outer
-  // edge, the inner one its inner edge, with a gap between them.
-  const strokeWidth = RING_BAND_STROKE_PX * unit;
-  const inset = band === "inner" ? (RING_BAND_STROKE_PX + RING_BAND_GAP_PX) * unit : 0;
+  // The box reaches -RING_INSET_PX beyond the node's outer edge, where the
+  // outer ring starts, as the other nodes' border does (R-7).
+  const outerInset = -RING_INSET_PX * unit;
+  if (band === "outer") {
+    const strokeWidth = RING_OUTER_STROKE_PX * unit;
+    return { r: 50 - outerInset - strokeWidth / 2, strokeWidth };
+  }
+  const strokeWidth = RING_INNER_STROKE_PX * unit;
+  const inset = outerInset + (RING_OUTER_STROKE_PX + RING_BAND_GAP_PX) * unit;
   return { r: 50 - inset - strokeWidth / 2, strokeWidth };
 }
 
