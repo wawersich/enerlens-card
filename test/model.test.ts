@@ -64,7 +64,7 @@ function configOf(
       scope: ["filtered", "full"],
       defaultScope: "filtered",
     },
-    ring: { enabled: true, animation: "overtake", solar: true },
+    ring: { enabled: true, animation: "overtake", solar: true, house: "consumers" },
     view: {
       modes: ["current", "avg_short", "avg_long"],
       defaultMode: "current",

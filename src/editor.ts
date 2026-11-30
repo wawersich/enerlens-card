@@ -47,6 +47,7 @@ import type {
   HomeAssistant,
   RawConfig,
   RingAnimation,
+  RingHouse,
   SocStop,
   SolarSourceConfig,
 } from "./types";
@@ -596,6 +597,7 @@ interface FlatConfig {
   ring_enabled?: boolean;
   ring_solar?: boolean;
   ring_animation?: string;
+  ring_house?: string;
   power_unit?: string;
   power_decimals?: number;
   power_digits?: number;
@@ -881,6 +883,7 @@ function toFlat(config: RawConfig): FlatConfig {
     content_align: config.content?.align,
     ring_enabled: config.ring?.enabled,
     ring_animation: config.ring?.animation,
+    ring_house: config.ring?.house,
     power_unit: config.power?.unit,
     power_decimals: config.power?.decimals,
     power_digits: config.power?.digits,
@@ -1401,10 +1404,11 @@ function fromFlat(flat: FlatConfig, previous: RawConfig): RawConfig {
       "ring",
       () =>
         prune({
-          ...unknownKeys(raw.ring, ["enabled", "animation", "solar"]),
+          ...unknownKeys(raw.ring, ["enabled", "animation", "solar", "house"]),
           enabled: flat.ring_enabled,
           solar: flat.ring_solar,
           animation: opt(flat.ring_animation) as RingAnimation | undefined,
+          house: opt(flat.ring_house) as RingHouse | undefined,
         }),
       raw.ring,
     ),
@@ -1759,7 +1763,11 @@ function shownDefaults(flat: FlatRecord): Record<string, unknown> {
   const layout = or(flat.layout, "cross");
   return {
     list_enabled: or(flat.list_enabled, consumers),
-    ring_enabled: or(flat.ring_enabled, consumers),
+    ring_enabled: or(
+      flat.ring_enabled,
+      consumers || (flat.ring_house !== undefined && flat.ring_house !== "consumers"),
+    ),
+    ring_house: or(flat.ring_house, "consumers"),
     ring_solar: or(flat.ring_solar, true),
     quick_style: or(flat.quick_style, "segment"),
     energy_highlight: or(flat.energy_highlight, true),
@@ -1985,6 +1993,19 @@ function schema(hass: HomeAssistant, flat: FlatRecord) {
         ...(sources ? [{ name: "list_solar", selector: { boolean: {} } }] : []),
         { name: "list_always_below", selector: { boolean: {} } },
         { name: "ring_enabled", selector: { boolean: {} } },
+        {
+          name: "ring_house",
+          selector: {
+            select: {
+              mode: "dropdown",
+              options: [
+                { value: "consumers", label: t("ring_house_consumers") },
+                { value: "sources", label: t("ring_house_sources") },
+                { value: "both", label: t("ring_house_both") },
+              ],
+            },
+          },
+        },
         ...(sources ? [{ name: "ring_solar", selector: { boolean: {} } }] : []),
         {
           name: "ring_animation",

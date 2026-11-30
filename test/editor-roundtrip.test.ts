@@ -63,7 +63,7 @@ const RICH: RawConfig = {
   update_interval_s: 5,
   appearance: "dark",
   list: { enabled: true, rest_label: "Rest", solar: true, always_below: true },
-  ring: { enabled: true, animation: "overtake", solar: false },
+  ring: { enabled: true, animation: "overtake", solar: false, house: "sources" },
   view: {
     modes: ["current", "avg_short"],
     default_mode: "avg_short",

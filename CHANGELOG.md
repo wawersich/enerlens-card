@@ -4,6 +4,20 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+- **`ring.house: sources`** – the ring at the house can show where the
+  house's power comes from instead of what it is used for: the shares of PV,
+  battery and grid in their node colours, taken from the same split that
+  moves the dots. In the energy mode it shows the shares over the period. The
+  default stays `consumers`, so existing cards do not change. In the editor:
+  *Display → Ring at the house shows*.
+- **`ring.house: both`** – the sources outside and the consumers inside: the
+  sources as the house's outline, where and as wide as the other nodes' 2 px
+  border, so the house keeps the outline of its neighbours; the consumers as a
+  5 px ring inside it. Each ring moves on its own.
+
 ## [1.5.2] - 2026-11-06
 
 ### Changed

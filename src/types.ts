@@ -150,6 +150,11 @@ export type InactiveLines = "show" | "dim" | "hide";
 export type BatteryTask = "zero_grid" | "supply_house";
 /** How the ring changes when the list reorders or its values change (REQ R-4). */
 export type RingAnimation = "overtake" | "fade" | "jump";
+/**
+ * What the ring at the house shows (REQ R-7): what the power is used for, where
+ * it comes from, or both - the sources outside, the consumers inside.
+ */
+export type RingHouse = "consumers" | "sources" | "both";
 export type NodeKey = "solar" | "grid" | "house" | "battery";
 /**
  * Everything that can carry an icon. The rest row is not a node - it has no
@@ -328,7 +333,7 @@ export interface RawConfig extends LovelaceCardConfig {
     scope?: ListScope[];
     default_scope?: ListScope;
   };
-  ring?: { enabled?: boolean; animation?: RingAnimation; solar?: boolean };
+  ring?: { enabled?: boolean; animation?: RingAnimation; solar?: boolean; house?: RingHouse };
   /** Which half of a flow design applies (REQ P-10). */
   appearance?: Appearance;
   /** The widest the content gets, and where it stands then (REQ AN-7). */
@@ -594,7 +599,7 @@ export interface Config {
     /** One of `scope` (REQ QB-4). */
     defaultScope: ListScope;
   };
-  ring: { enabled: boolean; animation: RingAnimation; solar: boolean };
+  ring: { enabled: boolean; animation: RingAnimation; solar: boolean; house: RingHouse };
   view: {
     /** Offered means in their fixed order, never empty; only "current"
      *  without power, as nothing is averaged then (REQ QB-2, QB-5). */

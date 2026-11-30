@@ -701,6 +701,8 @@ export function renderCross(
   cut = false,
   /** The PV ring (PV-4, PV-5); undefined when there is none. */
   solarRing?: { segments: Segment[]; layout: "share" | "peak" },
+  /** The sources around the consumers at the house (R-7); undefined: one ring. */
+  houseOuter?: Segment[],
 ): TemplateResult {
   const views = buildNodeViews(model, config, hass, outage);
   // The arrangement (AN-1): where the nodes stand, the lines, the labels.
@@ -768,7 +770,11 @@ export function renderCross(
             else if (entity) openMoreInfo(ev.currentTarget as EventTarget, entity);
           };
           const ring =
-            v.key === "house" ? segments : v.key === "solar" ? (solarRing?.segments ?? []) : [];
+            v.key === "house"
+              ? [...segments, ...(houseOuter ?? [])]
+              : v.key === "solar"
+                ? (solarRing?.segments ?? [])
+                : [];
           const ringShown = ring.some((s) => s.share > 0);
           return html`
           <div
@@ -781,7 +787,31 @@ export function renderCross(
               ringShown ? "transparent" : v.color
             }"
           >
-            ${v.key === "house" ? renderRing(segments, segments.length > 0, nodePx, config.ring.animation, moving) : ""}
+            ${
+              v.key === "house"
+                ? html`${renderRing(
+                    segments,
+                    segments.length > 0,
+                    nodePx,
+                    config.ring.animation,
+                    moving,
+                    "share",
+                    houseOuter ? "inner" : "full",
+                  )}${
+                    houseOuter
+                      ? renderRing(
+                          houseOuter,
+                          houseOuter.length > 0,
+                          nodePx,
+                          config.ring.animation,
+                          moving,
+                          "share",
+                          "outer",
+                        )
+                      : ""
+                  }`
+                : ""
+            }
             ${
               v.key === "solar" && solarRing
                 ? renderRing(
