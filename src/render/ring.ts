@@ -29,6 +29,15 @@ export const RING_STROKE_PX = 11;
  *  side, so the stroke is centred on the contour. styles.ts mirrors this. */
 export const RING_INSET_PX = -RING_STROKE_PX / 2;
 
+/**
+ * Which part of the ring's room a ring takes (R-7): all of it, or one of two
+ * bands when the house shows its sources outside and its consumers inside.
+ * Both bands and their gap add up to RING_STROKE_PX, so the house keeps its size.
+ */
+export type RingBand = "full" | "outer" | "inner";
+export const RING_BAND_GAP_PX = 1;
+export const RING_BAND_STROKE_PX = (RING_STROKE_PX - RING_BAND_GAP_PX) / 2;
+
 /** Gap between segments and the shortest arc, as fractions of the circumference
  *  (REQ R-2). A hairline segment reads as a rendering artefact; the share it
  *  borrows comes off the largest segment, so the ring still closes.
@@ -49,10 +58,21 @@ const MIN_ARC_FRACTION = 0.014;
  * (decision 003, dots.ts). The outer edge of the stroke lands exactly on the
  * box, which sits RING_INSET_PX inside the node's outer edge.
  */
-export function ringGeometry(nodePx: number): { r: number; strokeWidth: number } {
+export function ringGeometry(
+  nodePx: number,
+  band: RingBand = "full",
+): { r: number; strokeWidth: number } {
   const innerPx = Math.max(1, nodePx - 2 * RING_INSET_PX);
-  const strokeWidth = RING_STROKE_PX * (100 / innerPx);
-  return { r: 50 - strokeWidth / 2, strokeWidth };
+  const unit = 100 / innerPx;
+  if (band === "full") {
+    const strokeWidth = RING_STROKE_PX * unit;
+    return { r: 50 - strokeWidth / 2, strokeWidth };
+  }
+  // Two rings share the one ring's room (R-7): the outer one keeps its outer
+  // edge, the inner one its inner edge, with a gap between them.
+  const strokeWidth = RING_BAND_STROKE_PX * unit;
+  const inset = band === "inner" ? (RING_BAND_STROKE_PX + RING_BAND_GAP_PX) * unit : 0;
+  return { r: 50 - inset - strokeWidth / 2, strokeWidth };
 }
 
 export function renderRing(
@@ -69,13 +89,15 @@ export function renderRing(
    * that comes last in `allSegments`.
    */
   layout: "share" | "peak" = "share",
+  /** All of the ring's room, or one band of two (R-7). */
+  band: RingBand = "full",
 ): TemplateResult | typeof nothing {
   // Entries at 0 W (only there with the filter lifted, REQ L-12) would each
   // still claim a gap; a ring of gaps says nothing, so they are skipped here.
   const segments = allSegments.filter((s) => s.share > 0);
   if (!enabled || segments.length === 0) return nothing;
 
-  const { r, strokeWidth } = ringGeometry(nodePx);
+  const { r, strokeWidth } = ringGeometry(nodePx, band);
   const circumference = 2 * Math.PI * r;
   const peak = layout === "peak";
   const gap = peak ? 0 : circumference * GAP_FRACTION;
@@ -132,7 +154,7 @@ export function renderRing(
   }
 
   // Rotated so the first segment starts at twelve o'clock (REQ R-2).
-  return html`<svg class="ring ${byPlace && fading ? "fade" : ""}" viewBox="0 0 100 100" aria-hidden="true">
+  return html`<svg class="ring ${band} ${byPlace && fading ? "fade" : ""}" viewBox="0 0 100 100" aria-hidden="true">
     <g transform="rotate(-90 50 50)">${repeat(
       arcs,
       // The free part of "% kWp" is no place: it keeps its own circle and
@@ -285,11 +307,13 @@ export class RingAnimator {
     private readonly clock: RingClock | undefined = typeof requestAnimationFrame === "function"
       ? BROWSER_CLOCK
       : undefined,
+    /** The segments this animator moves - one ring of two at the house (R-7). */
+    private readonly selector = "svg.ring circle.ring-seg",
   ) {}
 
   /** Call after every render. Does nothing that is not needed. */
   update(root: ParentNode, animate: boolean, nodePx: number): void {
-    const targets = [...root.querySelectorAll<SVGCircleElement>("svg.ring circle.ring-seg")]
+    const targets = [...root.querySelectorAll<SVGCircleElement>(this.selector)]
       .map((el) => ({
         el,
         index: Number(el.dataset.index),

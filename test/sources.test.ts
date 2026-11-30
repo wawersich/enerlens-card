@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { normalizeConfig } from "../src/config";
+import { ringGeometry } from "../src/render/ring";
 import { SOURCE_KEY_PREFIX, sourceSegments } from "../src/sources";
 import { ConfigError, type HomeAssistant, type RawConfig } from "../src/types";
 import { fakeMotion } from "./motion";
@@ -38,6 +39,12 @@ describe("ring.house in the configuration (R-7)", () => {
     expect(config.ring.enabled).toBe(true);
   });
 
+  it("both rings need no consumers either", () => {
+    const config = normalizeConfig(cfg({ ring: { house: "both" } }));
+    expect(config.ring.house).toBe("both");
+    expect(config.ring.enabled).toBe(true);
+  });
+
   it("an explicit ring.enabled: false still wins", () => {
     const config = normalizeConfig(cfg({ ring: { house: "sources", enabled: false } }));
     expect(config.ring.enabled).toBe(false);
@@ -45,6 +52,27 @@ describe("ring.house in the configuration (R-7)", () => {
 
   it("an unknown value is refused, like every other choice", () => {
     expect(() => normalizeConfig(cfg({ ring: { house: "origin" } }))).toThrow(ConfigError);
+  });
+});
+
+describe("two rings in the room of one (R-7)", () => {
+  const edges = (band: "full" | "outer" | "inner") => {
+    const { r, strokeWidth } = ringGeometry(90, band);
+    return { outer: r + strokeWidth / 2, inner: r - strokeWidth / 2, strokeWidth };
+  };
+
+  it("the outer band keeps the ring's outer edge, the inner band its inner edge", () => {
+    expect(edges("outer").outer).toBeCloseTo(edges("full").outer, 6);
+    expect(edges("inner").inner).toBeCloseTo(edges("full").inner, 6);
+  });
+
+  it("both bands and their gap are exactly as wide as the one ring - the house keeps its size", () => {
+    const gap = edges("outer").inner - edges("inner").outer;
+    expect(gap).toBeGreaterThan(0);
+    expect(edges("outer").strokeWidth + gap + edges("inner").strokeWidth).toBeCloseTo(
+      edges("full").strokeWidth,
+      6,
+    );
   });
 });
 
@@ -177,6 +205,21 @@ describe("the source ring on the card (R-7)", () => {
     expect(node.classList.contains("has-ring")).toBe(true);
     // The list keeps its consumers: only the ring changes.
     expect(el.shadowRoot?.textContent).toContain("Heat pump");
+  });
+
+  it("with ring.house: both the sources go outside, the consumers inside", async () => {
+    const el = await mount({ ring: { house: "both" } });
+    const keysOf = (selector: string) =>
+      [...(el.shadowRoot?.querySelectorAll(`.node.house ${selector} circle.ring-seg`) ?? [])].map(
+        (c) => (c as SVGElement).dataset.key,
+      );
+    expect(el.shadowRoot?.querySelector(".node.house svg.ring.full")).toBeNull();
+    expect(keysOf("svg.ring.outer").sort()).toEqual(
+      [key("battery_house"), key("grid_house"), key("solar_house")].sort(),
+    );
+    const inner = keysOf("svg.ring.inner");
+    expect(inner.length).toBeGreaterThan(0);
+    expect(inner.some((k) => k?.startsWith(SOURCE_KEY_PREFIX))).toBe(false);
   });
 
   it("ring.enabled: false draws no ring for the sources either", async () => {

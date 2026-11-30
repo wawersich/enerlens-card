@@ -85,7 +85,7 @@ const ANIMATION_MODES: readonly AnimationMode[] = ["auto", "on", "off"];
 const INACTIVE_LINES: readonly InactiveLines[] = ["show", "dim", "hide"];
 const BATTERY_TASKS: readonly BatteryTask[] = ["zero_grid", "supply_house"];
 const RING_ANIMATIONS: readonly RingAnimation[] = ["overtake", "fade", "jump"];
-const RING_HOUSES: readonly RingHouse[] = ["consumers", "sources"];
+const RING_HOUSES: readonly RingHouse[] = ["consumers", "sources", "both"];
 const APPEARANCES: readonly Appearance[] = ["auto", "light", "dark"];
 
 export const KNOWN_KEYS: ReadonlySet<string> = new Set([
@@ -1680,7 +1680,7 @@ function readConfig(raw: RawConfig, hass?: HomeAssistant): Config {
       enabled: readBoolean(
         rawRing.enabled,
         "ring.enabled",
-        hasConsumers || ringHouse === "sources",
+        hasConsumers || ringHouse !== "consumers",
         hass,
       ),
       animation: readEnum(rawRing.animation, RING_ANIMATIONS, "ring.animation", "overtake", hass),

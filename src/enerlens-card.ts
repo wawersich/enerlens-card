@@ -253,7 +253,10 @@ class EnerLensCard extends LitElement {
   private _designsPickedUp = false;
   private _warnedDesign?: string;
   private _fan?: FanLayer;
-  private readonly _ring = new RingAnimator();
+  // The consumers' ring, and with ring.house: both the sources around it
+  // (R-7): one animator each, for the same reason as the PV ring below.
+  private readonly _ring = new RingAnimator(undefined, "svg.ring:not(.outer) circle.ring-seg");
+  private readonly _sourceRing = new RingAnimator(undefined, "svg.ring.outer circle.ring-seg");
   /** The PV ring moves on its own: two rings in one animator would mix their ranks. */
   private readonly _solarRing = new RingAnimator();
   /** Frame loop that keeps the fan on the rows while they glide. */
@@ -1862,6 +1865,7 @@ class EnerLensCard extends LitElement {
       // Nobody is looking: the ring goes to its values now, not after its
       // glide - there may be no render to stop it until it is seen again (P-8).
       this._ring.stop();
+      this._sourceRing.stop();
       this._solarRing.stop();
     }
   }
@@ -1901,6 +1905,7 @@ class EnerLensCard extends LitElement {
       !(typeof document !== "undefined" && document.hidden);
     const nodeOf = (key: string) => this.renderRoot.querySelector(`.node.${key}`);
     this._ring.update(nodeOf("house") ?? this.renderRoot, ringMoves, this._nodePx);
+    this._sourceRing.update(nodeOf("house") ?? this.renderRoot, ringMoves, this._nodePx);
     const solarNode = nodeOf("solar");
     if (solarNode) this._solarRing.update(solarNode, ringMoves, this._nodePx);
     if (!this._hass || !this._config) return;
@@ -1997,6 +2002,7 @@ class EnerLensCard extends LitElement {
     this._solarFan?.destroy();
     this._solarFan = undefined;
     this._ring.stop();
+    this._sourceRing.stop();
     this._solarRing.stop();
     if (this._tickTimer) clearInterval(this._tickTimer);
     this._tickTimer = undefined;
@@ -2078,11 +2084,15 @@ class EnerLensCard extends LitElement {
         : undefined;
     // The house ring: the consumers, or where the power comes from (R-7) -
     // live like the figures, or over the period in the energy mode (EM-8).
+    const ringHouse = this._config.ring.house;
+    const sources = sourceSegments(this._flowsOf(model), shown);
     const houseRing = !this._config.ring.enabled
       ? []
-      : this._config.ring.house === "sources"
-        ? sourceSegments(this._flowsOf(model), shown)
+      : ringHouse === "sources"
+        ? sources
         : breakdown.segments;
+    // ring.house: both - the sources outside, the consumers inside (R-7).
+    const houseOuter = this._config.ring.enabled && ringHouse === "both" ? sources : undefined;
     // A consumer with a state of charge opens the window (DF-15).
     const openEntry = (entity: string, ev: Event, detail?: DetailNode) =>
       detail
@@ -2139,6 +2149,7 @@ class EnerLensCard extends LitElement {
               this._holeR,
               this._seeThrough,
               solarRing,
+              houseOuter,
             )}
             ${renderList(breakdown, shown, this._hass, openEntry, this._stacked, solarRows, solarApart)}
           </div>

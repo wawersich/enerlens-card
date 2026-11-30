@@ -150,8 +150,11 @@ export type InactiveLines = "show" | "dim" | "hide";
 export type BatteryTask = "zero_grid" | "supply_house";
 /** How the ring changes when the list reorders or its values change (REQ R-4). */
 export type RingAnimation = "overtake" | "fade" | "jump";
-/** What the ring at the house shows: what the power is used for, or where it comes from (REQ R-7). */
-export type RingHouse = "consumers" | "sources";
+/**
+ * What the ring at the house shows (REQ R-7): what the power is used for, where
+ * it comes from, or both - the sources outside, the consumers inside.
+ */
+export type RingHouse = "consumers" | "sources" | "both";
 export type NodeKey = "solar" | "grid" | "house" | "battery";
 /**
  * Everything that can carry an icon. The rest row is not a node - it has no

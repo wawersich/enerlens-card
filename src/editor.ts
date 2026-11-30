@@ -1763,7 +1763,10 @@ function shownDefaults(flat: FlatRecord): Record<string, unknown> {
   const layout = or(flat.layout, "cross");
   return {
     list_enabled: or(flat.list_enabled, consumers),
-    ring_enabled: or(flat.ring_enabled, consumers || flat.ring_house === "sources"),
+    ring_enabled: or(
+      flat.ring_enabled,
+      consumers || (flat.ring_house !== undefined && flat.ring_house !== "consumers"),
+    ),
     ring_house: or(flat.ring_house, "consumers"),
     ring_solar: or(flat.ring_solar, true),
     quick_style: or(flat.quick_style, "segment"),
@@ -1998,6 +2001,7 @@ function schema(hass: HomeAssistant, flat: FlatRecord) {
               options: [
                 { value: "consumers", label: t("ring_house_consumers") },
                 { value: "sources", label: t("ring_house_sources") },
+                { value: "both", label: t("ring_house_both") },
               ],
             },
           },

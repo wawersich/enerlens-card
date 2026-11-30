@@ -13,6 +13,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   moves the dots. In the energy mode it shows the shares over the period. The
   default stays `consumers`, so existing cards do not change. In the editor:
   *Display → Ring at the house shows*.
+- **`ring.house: both`** – the sources outside and the consumers inside, as
+  two thinner rings in the room of the one ring: the house keeps its size,
+  each ring moves on its own.
 
 ## [1.5.2] - 2026-11-06
 
