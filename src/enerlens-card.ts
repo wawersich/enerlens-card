@@ -79,6 +79,7 @@ import { RingAnimator } from "./render/ring";
 import { sizeFactors } from "./render/sizing";
 import { buildSolarRows, refreshSolarRows, solarSegments } from "./solar";
 import { SolarMemory } from "./solar-memory";
+import { sourceSegments } from "./sources";
 import { styles } from "./styles";
 import {
   type Config,
@@ -2075,6 +2076,13 @@ class EnerLensCard extends LitElement {
             layout: this._pvScale,
           }
         : undefined;
+    // The house ring: the consumers, or where the power comes from (R-7) -
+    // live like the figures, or over the period in the energy mode (EM-8).
+    const houseRing = !this._config.ring.enabled
+      ? []
+      : this._config.ring.house === "sources"
+        ? sourceSegments(this._flowsOf(model), shown)
+        : breakdown.segments;
     // A consumer with a state of charge opens the window (DF-15).
     const openEntry = (entity: string, ev: Event, detail?: DetailNode) =>
       detail
@@ -2124,7 +2132,7 @@ class EnerLensCard extends LitElement {
               shown,
               this._hass,
               active,
-              this._config.ring.enabled ? breakdown.segments : [],
+              houseRing,
               this._nodePx,
               this._outage === true,
               this._animationsWanted,

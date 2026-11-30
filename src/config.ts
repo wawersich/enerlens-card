@@ -51,6 +51,7 @@ import {
   type QuickStyle,
   type RawConfig,
   type RingAnimation,
+  type RingHouse,
   type SocStop,
   type SourceSpec,
   type ViewMode,
@@ -84,6 +85,7 @@ const ANIMATION_MODES: readonly AnimationMode[] = ["auto", "on", "off"];
 const INACTIVE_LINES: readonly InactiveLines[] = ["show", "dim", "hide"];
 const BATTERY_TASKS: readonly BatteryTask[] = ["zero_grid", "supply_house"];
 const RING_ANIMATIONS: readonly RingAnimation[] = ["overtake", "fade", "jump"];
+const RING_HOUSES: readonly RingHouse[] = ["consumers", "sources"];
 const APPEARANCES: readonly Appearance[] = ["auto", "light", "dark"];
 
 export const KNOWN_KEYS: ReadonlySet<string> = new Set([
@@ -1392,7 +1394,7 @@ const BLOCK_KEYS: Readonly<Record<string, ReadonlySet<string>>> = {
     "default_scope",
     "solar",
   ]),
-  ring: new Set(["enabled", "animation", "solar"]),
+  ring: new Set(["enabled", "animation", "solar", "house"]),
   content: new Set(["max_width", "align"]),
   view: new Set([
     "default_mode",
@@ -1554,6 +1556,7 @@ function readConfig(raw: RawConfig, hass?: HomeAssistant): Config {
 
   const rawList = readBlock(rawRecord.list, "list", hass);
   const rawRing = readBlock(rawRecord.ring, "ring", hass);
+  const ringHouse = readEnum(rawRing.house, RING_HOUSES, "ring.house", "consumers", hass);
   const hasConsumers = consumers.length > 0;
 
   const rawView = readBlock(rawRecord.view, "view", hass);
@@ -1673,9 +1676,16 @@ function readConfig(raw: RawConfig, hass?: HomeAssistant): Config {
       defaultScope: buttons.defaultScope,
     },
     ring: {
-      enabled: readBoolean(rawRing.enabled, "ring.enabled", hasConsumers, hass),
+      // The sources need no consumers: asked for, the ring is on (R-7).
+      enabled: readBoolean(
+        rawRing.enabled,
+        "ring.enabled",
+        hasConsumers || ringHouse === "sources",
+        hass,
+      ),
       animation: readEnum(rawRing.animation, RING_ANIMATIONS, "ring.animation", "overtake", hass),
       solar: readBoolean(rawRing.solar, "ring.solar", true, hass),
+      house: ringHouse,
     },
     view: {
       modes: buttons.modes,
