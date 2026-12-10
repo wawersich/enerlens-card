@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { formatKW, formatPower, formatSoc, localeFor } from "../src/format";
+import {
+  axisStepW,
+  formatKW,
+  formatPower,
+  formatSignedPower,
+  formatSoc,
+  labelStepW,
+  localeFor,
+  uniqueLabels,
+} from "../src/format";
 import type { HassEntity, HassLocale, HomeAssistant } from "../src/types";
 
 type NumberFormat = HassLocale["number_format"];
@@ -216,5 +225,48 @@ describe("energy figures (REQ EM-5)", () => {
     expect(kwh(1, 24)).toBe("< 0,1 kWh");
     expect(kwh(2.2, 24)).toBe("0,1 kWh");
     expect(kwh(-0.1, 24)).toBe("0,0 kWh");
+  });
+});
+
+describe("axis steps a power chart may use", () => {
+  // ECharts puts its lines on 0.5 W for a 3 W range; written as whole watts
+  // they read 0, 1, 1, 2, 2, 3, 3 W. No step finer than the figures show.
+  it("whole watts in watts and auto, the last decimal in fixed kilowatts", () => {
+    expect(axisStepW({ unit: "W", decimals: 2, digits: 3 })).toBe(1);
+    expect(axisStepW({ unit: "auto", decimals: 2, digits: 3 })).toBe(1);
+    expect(axisStepW({ unit: "kW", decimals: 2, digits: 3 })).toBe(10);
+    expect(axisStepW({ unit: "kW", decimals: 1, digits: 3 })).toBe(100);
+    expect(axisStepW({ unit: "kW", decimals: 3, digits: 3 })).toBe(1);
+  });
+});
+
+describe("labels a chart axis writes (REQ DF-23)", () => {
+  const de = { locale: { language: "de", number_format: "language" } } as unknown as HomeAssistant;
+  it("a value that rounds to zero without a minus", () => {
+    const kw = { unit: "kW" as const, decimals: 2, digits: 3 };
+    expect(formatSignedPower(-3, de, kw)).toBe("0,00 kW");
+    expect(formatSignedPower(-20, de, kw)).toBe("−0,02 kW");
+    expect(formatSignedPower(-0.4, de, { ...kw, unit: "W" })).toBe("0 W");
+    expect(formatSignedPower(-9, de, { ...kw, unit: "W" })).toBe("−9 W");
+    expect(formatSignedPower(1500, de, kw)).toBe("1,50 kW");
+  });
+
+  it("leaves out a label that reads like the one before, anew on every pass", () => {
+    const label = uniqueLabels((v) => `${Math.round(v)} W`);
+    expect([1, 1.4, 10, 100].map((v, i) => label(v, i))).toEqual(["1 W", "", "10 W", "100 W"]);
+    // The next drawing starts at index 0 again: its first label stands.
+    expect(label(100, 0)).toBe("100 W");
+  });
+});
+
+describe("the step between two figures near a value (REQ DF-23)", () => {
+  it("whole watts below a kilowatt, the last significant digit above under auto", () => {
+    const auto = { unit: "auto" as const, decimals: 2, digits: 3 };
+    expect(labelStepW(-4, auto)).toBe(1);
+    expect(labelStepW(-1004, auto)).toBe(10);
+    expect(labelStepW(-12_000, auto)).toBe(100);
+    expect(labelStepW(-1004, { ...auto, digits: 2 })).toBe(100);
+    expect(labelStepW(-1004, { ...auto, unit: "kW", decimals: 1 })).toBe(100);
+    expect(labelStepW(-4, { ...auto, unit: "W" })).toBe(1);
   });
 });
