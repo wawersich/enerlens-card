@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Markus Wawersich. MIT License, see LICENSE.
 /**
  * Builds the documentation site (GitHub Pages) from asciidoc/content/<lang>/
  * into docs/, next to docs/images, which it never touches.
@@ -45,8 +46,8 @@ const UI = {
   en: { search: "Search", theme: "Toggle light/dark", other: "Deutsch", menu: "Contents" },
 };
 const FOOT = {
-  de: 'EnerLens Card · <a href="https://github.com/wawersich/enerlens-card">GitHub</a> · MIT-Lizenz',
-  en: 'EnerLens Card · <a href="https://github.com/wawersich/enerlens-card">GitHub</a> · MIT licence',
+  de: 'EnerLens Card · © 2026 Markus Wawersich · <a href="https://github.com/wawersich/enerlens-card">GitHub</a> · MIT-Lizenz',
+  en: 'EnerLens Card · © 2026 Markus Wawersich · <a href="https://github.com/wawersich/enerlens-card">GitHub</a> · MIT licence',
 };
 
 /** Admonition labels in the page's language; the built-in ones are English. */

@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Markus Wawersich. MIT License, see LICENSE.
 /**
  * Asciidoctor's HTML5 converter with compact lists.
  *
