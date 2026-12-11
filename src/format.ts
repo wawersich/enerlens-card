@@ -56,6 +56,60 @@ function significantDecimals(kw: number, digits: number): number {
 }
 
 /**
+ * The finest step, in watts, between two figures formatPower writes apart:
+ * whole watts, or the last decimal of a fixed kilowatt figure. A chart axis
+ * with finer lines labels two of them alike ("1 W, 1 W"). Under "auto" the
+ * kilowatts carry significant digits, so whole watts are the floor there.
+ */
+export function axisStepW(format: PowerFormat = DEFAULT_FORMAT): number {
+  return format.unit === "kW" ? 1000 / 10 ** Math.max(0, Math.min(3, format.decimals)) : 1;
+}
+
+/**
+ * The step, in watts, between two figures formatPower writes apart near `w`:
+ * like axisStepW, but under "auto" above a kilowatt the last significant
+ * digit. An axis edge rounded down to it never reads like the line next to
+ * it (REQ DF-23).
+ */
+export function labelStepW(w: number, format: PowerFormat = DEFAULT_FORMAT): number {
+  const kw = Math.abs(w) / 1000;
+  if (format.unit !== "auto" || Math.round(Math.abs(w)) < 1000) return axisStepW(format);
+  return Math.max(1, 1000 * 10 ** (Math.floor(Math.log10(kw)) - (format.digits - 1)));
+}
+
+/**
+ * Watts with their sign, as a chart writes them: a value that rounds to zero
+ * stands without a minus, so an axis never reads "−0 W" next to "0 W" (REQ
+ * K-7, DF-23).
+ */
+export function formatSignedPower(
+  w: number,
+  hass: HomeAssistant,
+  format: PowerFormat = DEFAULT_FORMAT,
+): string {
+  const text = formatPower(Math.abs(w), hass, format);
+  return w < 0 && text !== formatPower(0, hass, format) ? `−${text}` : text;
+}
+
+/**
+ * An axis label formatter that leaves a label out when it reads like the one
+ * before it (REQ DF-23) - for axes whose lines cannot be spaced, as a log
+ * axis. ECharts writes the labels of an axis in order, starting at index 0.
+ */
+export function uniqueLabels(
+  format: (value: number) => string,
+): (value: number, index: number) => string {
+  let last: string | undefined;
+  return (value, index) => {
+    const text = format(value);
+    if (index === 0) last = undefined;
+    if (text === last) return "";
+    last = text;
+    return text;
+  };
+}
+
+/**
  * Watts in the configured format: "x,xx kW" with a fixed number of decimals,
  * or whole watts ("1 525 W"). Commercial rounding via Intl (1525 W becomes
  * "1,53 kW"); separators follow `hass.locale`, all seven `number_format`

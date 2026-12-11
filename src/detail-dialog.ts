@@ -18,7 +18,16 @@ import {
   warnTier,
 } from "./energy";
 import { type EnergyView, firstWeekday, formatDay, timeZoneOf } from "./energy-view";
-import { formatEnergy, formatPower, localeFor, numericEntity } from "./format";
+import {
+  axisStepW,
+  formatEnergy,
+  formatPower,
+  formatSignedPower,
+  labelStepW,
+  localeFor,
+  numericEntity,
+  uniqueLabels,
+} from "./format";
 import { localize } from "./localize";
 import { POWER_UNITS, readPowerW } from "./model";
 import { type DetailNode, arrowsFor, openMoreInfo } from "./render/cross";
@@ -637,6 +646,11 @@ function sumAt(parts: Part[], means: Map<number, number | null>[], t: number): n
     sum += part.minus ? -own : own;
   }
   return sum;
+}
+
+/** A value that rounds to zero at `digits` decimals, as a plain 0: no "−0" (K-7, DF-23). */
+export function noNegativeZero(v: number, digits: number): number {
+  return Math.abs(v) < 0.5 / 10 ** digits ? 0 : v;
 }
 
 /** One five-minute row of HA's statistics, in watts. */
@@ -1402,7 +1416,7 @@ export class EnerLensDetail extends LitElement {
     const mirrored = plan.layout === "mirrored";
     // A mirrored pair's lower half has no minus (DF-3); anything else keeps its sign.
     const watts = (v: number) =>
-      `${!mirrored && v < 0 ? "−" : ""}${formatPower(Math.abs(v), hass, power)}`;
+      mirrored ? formatPower(Math.abs(v), hass, power) : formatSignedPower(v, hass, power);
     const series = sides.flatMap((side) => {
       // Turned where the card turns it: the largest reading becomes the smallest.
       const own = (rows[side.entity] ?? []).map((r) =>
@@ -1457,7 +1471,7 @@ export class EnerLensDetail extends LitElement {
     const chart = this._chartFor("_chart", "power");
     chart.options = {
       xAxis: { type: "time", min: range.from, max: range.to },
-      yAxis: { type: "value", axisLabel: { formatter: watts } },
+      yAxis: { type: "value", minInterval: axisStepW(power), axisLabel: { formatter: watts } },
       legend: { show: false },
       grid: { left: 64, right: 16, top: 16, bottom: 28, containLabel: false },
       tooltip: {
@@ -1577,8 +1591,7 @@ export class EnerLensDetail extends LitElement {
     }
     this._lines = lines;
     const houseValues = starts.map((t) => sumAt(parts, houseMeans, t));
-    const watts = (v: number) =>
-      `${v < 0 ? "−" : ""}${formatPower(Math.abs(v), hass, config.power)}`;
+    const watts = (v: number) => formatSignedPower(v, hass, config.power);
     const log = this._log;
     // A log axis cannot show 0: below 1 W a value lies on its lowest line,
     // called "0 W" - a mark, the tooltip keeps the reading (DF-21, rule 8).
@@ -1623,13 +1636,20 @@ export class EnerLensDetail extends LitElement {
             type: "log",
             logBase: 10,
             min: LOG_FLOOR,
-            axisLabel: { formatter: (v: number) => watts(v <= LOG_FLOOR ? 0 : v) },
+            axisLabel: { formatter: uniqueLabels((v) => watts(v <= LOG_FLOOR ? 0 : v)) },
           }
         : {
             type: "value",
             // Down only as far as the lowest reading: ECharts would round a
             // standby's -9 W to -1000 W.
-            min: (v: { min: number }) => Math.min(0, v.min),
+            // Rounded down to a figure the labels can tell from the line next
+            // to it: -4 W would read "0,00 kW" beside 0 (DF-23).
+            min: (v: { min: number }) => {
+              const low = Math.min(0, v.min);
+              const step = labelStepW(low, config.power);
+              return Math.floor(low / step) * step;
+            },
+            minInterval: axisStepW(config.power),
             axisLabel: { formatter: watts },
           },
       legend: { show: false },
@@ -1796,13 +1816,16 @@ export class EnerLensDetail extends LitElement {
         return part.invert ? -v : v;
       }),
     );
-    const watts = (v: number) =>
-      `${v < 0 ? "−" : ""}${formatPower(Math.abs(v), hass, state.config.power)}`;
+    const watts = (v: number) => formatSignedPower(v, hass, state.config.power);
     const grey = this._paint("var(--secondary-text-color)");
     const chart = this._chartFor("_chart", "power");
     chart.options = {
       xAxis: { type: "time", min: range.from, max: range.to },
-      yAxis: { type: "value", axisLabel: { formatter: watts } },
+      yAxis: {
+        type: "value",
+        minInterval: axisStepW(state.config.power),
+        axisLabel: { formatter: watts },
+      },
       legend: { show: false },
       grid: { left: 64, right: 16, top: 16, bottom: 28, containLabel: false },
       tooltip: {
@@ -1866,13 +1889,16 @@ export class EnerLensDetail extends LitElement {
     const starts = [...new Set(means.flatMap((m) => [...m.keys()]))].sort((a, b) => a - b);
     const live = liveFrom(rows);
     const data = starts.map((t): [number, number | null] => [t, sumAt(parts, means, t)]);
-    const watts = (v: number) =>
-      `${v < 0 ? "−" : ""}${formatPower(Math.abs(v), hass, state.config.power)}`;
+    const watts = (v: number) => formatSignedPower(v, hass, state.config.power);
     const color = this._paint(own.color);
     const chart = this._chartFor("_chart", "power");
     chart.options = {
       xAxis: { type: "time", min: range.from, max: range.to },
-      yAxis: { type: "value", axisLabel: { formatter: watts } },
+      yAxis: {
+        type: "value",
+        minInterval: axisStepW(state.config.power),
+        axisLabel: { formatter: watts },
+      },
       legend: { show: false },
       grid: { left: 64, right: 16, top: 16, bottom: 28, containLabel: false },
       tooltip: {
@@ -1918,7 +1944,9 @@ export class EnerLensDetail extends LitElement {
     const unit = extra.percent ? "%" : unitOf(hass, extra.entity);
     const number = new Intl.NumberFormat(localeFor(hass), { maximumFractionDigits: 1 });
     const percent = (v: number) =>
-      extra.percent ? `${Math.round(v)} %` : `${number.format(v)}${unit ? ` ${unit}` : ""}`;
+      extra.percent
+        ? `${Math.round(v)} %`
+        : `${number.format(noNegativeZero(v, 1))}${unit ? ` ${unit}` : ""}`;
     const series: Record<string, unknown>[] = [];
     if (data.band.length > 0) {
       // Lower edge, then the span above it, stacked: the area between is the
@@ -1980,7 +2008,14 @@ export class EnerLensDetail extends LitElement {
             interval: index === 0 && this._socFirst ? 10 : 25,
             axisLabel: { formatter: percent },
           }
-        : { type: "value", scale: true, splitNumber: 2, axisLabel: { formatter: percent } },
+        : {
+            type: "value",
+            scale: true,
+            splitNumber: 2,
+            // No line finer than the one decimal the labels show (DF-23).
+            minInterval: 0.1,
+            axisLabel: { formatter: percent },
+          },
       legend: { show: false },
       grid: { left: this._power ? 64 : 48, right: 16, top: 12, bottom: 28, containLabel: false },
       tooltip: {
@@ -2195,11 +2230,13 @@ export class EnerLensDetail extends LitElement {
     // HA's number format, as the totals above (DF-12).
     const format = new Intl.NumberFormat(localeFor(hass), { maximumFractionDigits: 1 });
     const mirrored = plan.layout === "mirrored";
-    const number = (v: number) => format.format(mirrored ? Math.abs(v) : v);
+    // Rounded to zero without a minus (K-7, DF-23).
+    const number = (v: number) => format.format(noNegativeZero(mirrored ? Math.abs(v) : v, 1));
     const chart = this._chartFor("_chart", "energy");
     chart.options = {
       xAxis: { type: "time", min: detail.axisFrom, max: detail.axisTo },
-      yAxis: { type: "value", name: "kWh", axisLabel: { formatter: number } },
+      // No line finer than the one decimal the labels show (DF-23).
+      yAxis: { type: "value", name: "kWh", minInterval: 0.1, axisLabel: { formatter: number } },
       legend: { show: false },
       grid: { left: 48, right: 16, top: 32, bottom: 28, containLabel: false },
       tooltip: {

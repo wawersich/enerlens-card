@@ -210,6 +210,20 @@ describe("the detail window in a period (REQ DF-3)", () => {
     expect(chips(d).map((c) => c.getAttribute("aria-checked"))).toEqual(["true", "false"]);
   });
 
+  it("the kWh axis: no line finer than its one decimal, no minus on zero (DF-23)", async () => {
+    const el = await mount();
+    cardChip(el)?.click();
+    await settle(el);
+    const d = await open(el, "grid");
+    const y = (
+      chart(d)?.options as unknown as {
+        yAxis: { minInterval?: number; axisLabel: { formatter: (v: number) => string } };
+      }
+    ).yAxis;
+    expect(y.minInterval).toBe(0.1);
+    expect(y.axisLabel.formatter(-0.04)).toBe("0");
+  });
+
   it("the sums' arrows red in, green out, as at the node (C-8)", async () => {
     const el = await mount();
     const d = await open(el, "grid");

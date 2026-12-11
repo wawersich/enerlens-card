@@ -59,6 +59,7 @@ const STATES: Record<string, [string, string]> = {
   "sensor.fast": ["100", "W"],
   "sensor.bout": ["300", "W"],
   "sensor.bin": ["0", "W"],
+  "sensor.temp": ["20.1", "°C"],
 };
 
 /** What the recorder keeps: power from 06:00, the state of charge from 10:00 only. */
@@ -74,6 +75,10 @@ const HISTORY: Record<string, [number, string][]> = {
   "sensor.out": [[MIDNIGHT + 6 * H, "0"]],
   "sensor.in": [[MIDNIGHT + 6 * H, "900"]],
   "sensor.car": [[MIDNIGHT + 6 * H, "30"]],
+  "sensor.temp": [
+    [MIDNIGHT + 6 * H, "20.0"],
+    [MIDNIGHT + 9 * H, "20.1"],
+  ],
   // The live end (DF-22): in kW, switched up after HA's last five minutes.
   "sensor.pump": [
     [MIDNIGHT + 12 * H, "0.6"],
@@ -414,6 +419,18 @@ describe("the detail window in the power view (REQ DF-4)", () => {
       "5-Minuten-Mittel · Fläche: kleinster bis größter Wert",
     );
     expect(chart(d, "soc"), "no state of charge at the grid").toBeFalsy();
+  });
+
+  it("puts no axis line between two figures it would write alike", async () => {
+    const yAxis = (d: Dialog) =>
+      (chart(d, "power")?.options as unknown as { yAxis: { minInterval?: number } }).yAxis;
+    // The default, 0,00 kW: never a line between 0,00 and 0,01.
+    expect(yAxis(await open(await mount(), "grid")).minInterval).toBe(10);
+    const kw = { ...CONFIG, power: { unit: "kW", decimals: 1 } };
+    expect(yAxis(await open(await mount(kw), "grid")).minInterval).toBe(100);
+    // Whole watts: a 3 W range gets 0, 1, 2, 3 W, not 0, 1, 1, 2, 2, 3, 3 W.
+    const auto = { ...CONFIG, power: { unit: "auto" } };
+    expect(yAxis(await open(await mount(auto), "grid")).minInterval).toBe(1);
   });
 
   it("switches to 48 h and leaves the card as it was", async () => {
@@ -1038,6 +1055,7 @@ describe("the house with its consumers (REQ DF-21)", () => {
     type?: string;
     min?: number | ((v: { min: number; max: number }) => number);
     axisLabel?: { formatter?: (v: number) => string };
+    minInterval?: number;
   };
   const toggle = (d: Dialog, key: string) =>
     d.shadowRoot?.querySelector<HTMLElement>(`button.toggle[data-toggle="${key}"]`);
@@ -1150,9 +1168,13 @@ describe("the house with its consumers (REQ DF-21)", () => {
     toggle(d, "consumers")?.click();
     await settle(d);
     expect(yAxis(d).type ?? "value").toBe("value");
+    // No line between two figures the axis would write alike: 0,01 kW.
+    expect(yAxis(d).minInterval).toBe(10);
     // Linear: down only to the lowest reading, not a rounded -1000 W.
     const min = yAxis(d).min as (v: { min: number; max: number }) => number;
-    expect(min({ min: -9, max: 2000 })).toBe(-9);
+    // Rounded down to the labels' last digit, 0,01 kW: never "0,00 kW" twice (DF-23).
+    expect(min({ min: -9, max: 2000 })).toBe(-10);
+    expect(min({ min: -4, max: 60 })).toBe(-10);
     expect(min({ min: 5, max: 2000 })).toBe(0);
     toggle(d, "log")?.click();
     await settle(d);
@@ -1161,6 +1183,19 @@ describe("the house with its consumers (REQ DF-21)", () => {
     expect(yAxis(d).min).toBe(1);
     // Written as the card writes power, "0 W" or "0,00 kW" by the unit setting.
     expect(yAxis(d).axisLabel?.formatter?.(1)).toMatch(/^0(,0+)? k?W$/);
+    // In 0,0 kW the lines at 1 W and 10 W read alike: the second stays blank (DF-23).
+    const label = yAxis(d).axisLabel?.formatter as (v: number, i: number) => string;
+    expect(label(1, 0)).toMatch(/^0(,0+)? k?W$/);
+    expect(label(1000, 1)).not.toBe("");
+    // In 0,0 kW the lines at 1 W and 10 W both read "0,0 kW": the second stays blank.
+    const el1 = await mount({ ...WITH, power: { unit: "kW", decimals: 1 } });
+    const d1 = await open(el1, "house");
+    toggle(d1, "consumers")?.click();
+    await settle(d1);
+    toggle(d1, "log")?.click();
+    await settle(d1);
+    const one = yAxis(d1).axisLabel?.formatter as (v: number, i: number) => string;
+    expect([1, 10, 100].map((v, i) => one(v, i))).toEqual(["0,0 kW", "", "0,1 kW"]);
     d.shadowRoot?.querySelector<HTMLElement>(".picks button.all")?.click();
     await settle(d);
     // Nothing below 1 W is drawn below the axis.
@@ -1720,5 +1755,80 @@ describe("the live end: readings after HA's last five minutes (REQ DF-22)", () =
     } finally {
       vi.setSystemTime(NOW);
     }
+  });
+});
+
+describe("no axis writes two labels alike (REQ DF-23)", () => {
+  afterEach(() => {
+    asked = [];
+    localStorage.clear();
+    document.body.innerHTML = "";
+  });
+  type Axis = {
+    type?: string;
+    minInterval?: number;
+    axisLabel?: { formatter?: (v: number, i: number) => string };
+  };
+  const axis = (c: Chart | null | undefined) => (c?.options as unknown as { yAxis: Axis }).yAxis;
+  async function openRow(el: Card, key: string) {
+    let params: unknown;
+    el.addEventListener("show-dialog", (ev) => {
+      params = (ev as CustomEvent).detail.dialogParams;
+    });
+    el.shadowRoot?.querySelector<HTMLElement>(`.row[data-key="${key}"] .row-hit`)?.click();
+    const dialog = document.createElement(DETAIL_NAME) as Dialog;
+    document.body.appendChild(dialog);
+    await dialog.showDialog(params);
+    await settle(dialog);
+    return dialog;
+  }
+
+  it("the stacked PV and the house's sum: no line finer than the labels", async () => {
+    const auto = { unit: "auto" };
+    const pv = await mount({
+      ...CONFIG,
+      power: auto,
+      entities: {
+        ...CONFIG.entities,
+        solar: [{ entity: "sensor.roof" }, { entity: "sensor.west" }],
+      },
+    });
+    expect(axis(chart(await open(pv, "solar"), "power")).minInterval).toBe(1);
+    const house = await mount({
+      ...CONFIG,
+      power: auto,
+      entities: {
+        ...CONFIG.entities,
+        solar: [{ entity: "sensor.roof" }, { entity: "sensor.balcony", house: "excluded" }],
+      },
+    });
+    expect(axis(chart(await open(house, "house"), "power")).minInterval).toBe(1);
+  });
+
+  it("a value below in one decimal: lines 0.1 apart at the least, no minus on zero", async () => {
+    const el = await mount({
+      ...CONFIG,
+      consumers: [
+        {
+          entity: "sensor.wallbox",
+          name: "Wallbox",
+          indicators: { values: [{ entity: "sensor.temp" }] },
+        },
+      ],
+    });
+    const d = await openRow(el, "sensor.wallbox");
+    const below = d.shadowRoot?.querySelector<Chart>(".chart.soc");
+    expect(below, "the temperature's chart").toBeTruthy();
+    expect(axis(below).minInterval).toBe(0.1);
+    const label = axis(below).axisLabel?.formatter;
+    expect(label?.(-0.04, 0)).toBe("0 °C");
+  });
+
+  it("the power axis writes zero without a minus", async () => {
+    const el = await mount({ ...CONFIG, power: { unit: "kW", decimals: 2 } });
+    const d = await open(el, "house");
+    const label = axis(chart(d, "power")).axisLabel?.formatter;
+    expect(label?.(-3, 0)).toBe("0,00 kW");
+    expect(label?.(-20, 0)).toBe("−0,02 kW");
   });
 });
