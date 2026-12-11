@@ -78,6 +78,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   and *Icon fill*.
 
 ### Fixed
+- **No two chart axis labels alike.** In the detail window the power, kWh and
+  extra-value axes no longer put lines finer than the last digit their
+  labels show, so no two labels read the same; a log axis leaves out a label
+  that repeats the one before, and a value rounded to zero shows no minus.
+- **Homepage: the header no longer jumps** when a page loads; the search box
+  has its room from the start.
 - **Editor: groups stay open.** Choosing *Several sources* for the PV folded
   every group of the editor; now every group stays as it was, and *PV
   sources* opens, since that is where the next step is. A note that appears
