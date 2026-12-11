@@ -500,9 +500,12 @@ and is ignored. Nested blocks are not checked for unknown keys.
   `list.frame: true` frames every row regardless. Anything but a boolean is
   an error, as for every switch. 1.5.2 ignores the key silently (it checks no
   unknown keys on list entries).
-- `flow.radial` (`true | false`, default `false`): **ADDED.** (REQ L-16.)
-  Radial lines to the list. Anything but a boolean is an error. 1.5.2 warns
-  about it as an unknown key, no error card.
+- `flow.radial` (`true | false`, default `true`): **ADDED.** (REQ L-16.)
+  Radial lines to the list, on without the key; `false` keeps the lines from
+  one common point as in 1.5.2. Anything but a boolean is an error. 1.5.2
+  warns about it as an unknown key, no error card. Existing configurations
+  stay valid but look different (radial lines) unless they add
+  `radial: false`.
 - `list.history` (block `consumers`, `solar` bool, `place` `auto | inline | below`,
   `hours` whole hours 1–24; defaults false/false/auto/12): **ADDED.** (REQ LZ-18.)
   `hours` is a number (as text too), set to 1–24 with a hint when outside,

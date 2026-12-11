@@ -419,8 +419,9 @@ function config(scene, t, data = {}) {
           },
         ],
         layout: data.layout,
-        ...(data.lines || data.radial
-          ? { flow: { ...base.flow, ...(data.lines ? { lines: data.lines } : {}), ...(data.radial ? { radial: true } : {}) } }
+        // Radial lines are the card's default (L-16): only an off is written.
+        ...(data.lines || data.radial === false
+          ? { flow: { ...base.flow, ...(data.lines ? { lines: data.lines } : {}), ...(data.radial === false ? { radial: false } : {}) } }
           : {}),
         list: {
           solar: data.pvRows,
@@ -499,7 +500,7 @@ function config(scene, t, data = {}) {
         ...base,
         ...c,
         list: { ...(c.list ?? {}), ...((data.parc ?? "on") === "on" ? { arc: true } : {}) },
-        flow: { ...base.flow, ...((data.pradial ?? "on") === "on" ? { radial: true } : {}) },
+        flow: { ...base.flow, ...((data.pradial ?? "on") === "on" ? {} : { radial: false }) },
         view: { ...base.view, energy_periods: ["power"], modes: ["current"] },
       };
     }
@@ -841,7 +842,7 @@ const WORDS = {
 function controls(host, card, lang, { set, feed, clock }) {
   const w = WORDS[lang] ?? WORDS.en;
   const state = {
-    layout: "cross", lines: undefined, radial: false, frame: false, arc: false, pvRows: true, list: true, expanded: host.dataset.expanded,
+    layout: "cross", lines: undefined, radial: true, frame: false, arc: false, pvRows: true, list: true, expanded: host.dataset.expanded,
     inside: "above", label: "prefix", weight: "normal", size: "100", name: "on", word: "on",
     ring: "overtake", design: "electron", dots: 5, speed: SPEED_DEFAULT, dotsize: 100,
     task: "zero_grid",
@@ -1032,7 +1033,7 @@ function controls(host, card, lang, { set, feed, clock }) {
       out.push(...blockYaml("consumers", shown.consumers));
       const list = [shown.list?.frame && "  frame: true", shown.list?.arc && "  arc: true"].filter(Boolean);
       if (list.length) out.push("list:", ...list);
-      if (want.includes("pframe") && shown.flow?.radial) out.push("flow:", "  radial: true");
+      if (want.includes("pframe") && shown.flow?.radial === false) out.push("flow:", "  radial: false");
     }
     if (want.includes("ring") && state.ring !== "overtake") out.push("ring:", `  animation: ${state.ring}`);
     if (want.includes("task") && state.task !== "zero_grid") out.push("flow:", `  battery_task: ${state.task}`);
@@ -1053,12 +1054,12 @@ function controls(host, card, lang, { set, feed, clock }) {
     const pvRows = want.includes("pvrows") && state.pvRows;
     const noList = want.includes("list") && !state.list;
     if (state.layout !== "cross") out.push(`layout: ${state.layout}`);
-    const radial = want.includes("radial") && state.radial;
+    const noRadial = want.includes("radial") && !state.radial;
     const arc = want.includes("arc") && state.arc;
     const framed = want.includes("frame") && state.frame;
-    if (state.lines || radial) out.push("flow:");
+    if (state.lines || noRadial) out.push("flow:");
     if (state.lines) out.push(`  lines: ${state.lines}`);
-    if (radial) out.push("  radial: true");
+    if (noRadial) out.push("  radial: false");
     if (pvRows || noList || arc || framed) out.push("list:");
     if (noList) out.push("  enabled: false");
     if (pvRows) out.push("  solar: true");

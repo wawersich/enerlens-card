@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { crosses, radialFan, radialPath, samplePath } from "../src/render/fan-path";
+import { crosses, radialFan, radialFanTier, radialPath, samplePath } from "../src/render/fan-path";
 
 /*
  * Radial fan lines (REQ L-16 as changed on 13.11.2026): each line leaves the
@@ -155,9 +155,14 @@ describe("a radial fan", () => {
     }
   });
 
-  it("no clear way: undefined, so the card draws the fan as before", () => {
+  it("no clear way: still radial, the step with the fewest crossings, said not free (L-23)", () => {
     const wall = { x: 200, y: 200, r: 60 };
-    expect(radialFan({ centre, radius, side: 1, rows, obstacles: [wall] })).toBeUndefined();
+    const found = radialFanTier({ centre, radius, side: 1, rows, obstacles: [wall] });
+    expect(found?.lines.size).toBe(rows.length);
+    expect(found?.free).toBe(false);
+    const pts = rows.map((r) => samplePath(found?.lines.get(r.key) as string));
+    for (let i = 0; i < pts.length; i++)
+      for (let j = i + 1; j < pts.length; j++) expect(crosses(pts[i], pts[j])).toBe(false);
   });
 
   it("while rows glide it draws anyway, once found clear at rest", () => {
@@ -166,11 +171,11 @@ describe("a radial fan", () => {
     expect(fan?.size).toBe(rows.length);
   });
 
-  it("would it cross the other fan: undefined", () => {
+  it("would it cross the other fan: still radial, said not free (L-23)", () => {
     const other = "M150,100 L150,400";
-    expect(
-      radialFan({ centre, radius, side: 1, rows, obstacles: [], others: [other] }),
-    ).toBeUndefined();
+    const found = radialFanTier({ centre, radius, side: 1, rows, obstacles: [], others: [other] });
+    expect(found?.lines.size).toBe(rows.length);
+    expect(found?.free).toBe(false);
   });
 
   it("keeps out of a no-go area", () => {
@@ -207,5 +212,152 @@ describe("crossing lines", () => {
         { x: 20, y: 0 },
       ]),
     ).toBe(false);
+  });
+});
+
+/*
+ * The fallback in steps (L-16, 09.12.2026): a narrow card with many rows,
+ * the lowest lines turned off the node's label - before, they met on one
+ * exit, "crossed" by fractions of a pixel, and the whole fan fell back to the
+ * common exit. Geometry of the reported card, with neutral keys.
+ */
+const MANY = {
+  centre: { x: 100, y: 200 },
+  radius: 40,
+  side: 1 as const,
+  lead: 7.9,
+  rows: [
+    [165, 17],
+    [168, 78],
+    [169, 125],
+    [170, 164],
+    [170, 203],
+    [170, 242],
+    [169, 289],
+    [167, 343],
+    [165, 389],
+    [163, 428],
+    [159, 475],
+    [155, 521],
+  ].map(([x, y], i) => ({ key: `r${i}`, x, y })),
+  obstacles: [
+    { x: 12.5, y: 112.5, r: 54 },
+    { x: -75, y: 200, r: 54 },
+    { x: 12.5, y: 287.5, r: 54 },
+  ],
+  boxes: [
+    { left: 5, top: 50, right: 20, bottom: 64 },
+    { left: -87, top: 248, right: -63, bottom: 263 },
+    { left: 86, top: 248, right: 114, bottom: 263 },
+    { left: -8, top: 335, right: 33, bottom: 350 },
+  ],
+};
+
+describe("the fallback in steps (L-16, 09.12.2026)", () => {
+  const starts = (lines: Map<string, string>) =>
+    MANY.rows.map((r) => start(lines.get(r.key) as string));
+
+  it("many rows under the node's label: still radial", () => {
+    expect(radialFan(MANY)).toBeDefined();
+  });
+
+  it("each line on its own exit, in the order of the rows, none crossing", () => {
+    const lines = radialFan(MANY) as Map<string, string>;
+    const s = starts(lines);
+    for (let i = 1; i < s.length; i++) {
+      const gap = Math.hypot(s[i].x - s[i - 1].x, s[i].y - s[i - 1].y);
+      expect(gap).toBeGreaterThan(1);
+    }
+    const sampled = MANY.rows.map((r) => samplePath(lines.get(r.key) as string));
+    for (let i = 0; i < sampled.length; i++)
+      for (let j = i + 1; j < sampled.length; j++)
+        expect(crosses(sampled[i], sampled[j])).toBe(false);
+  });
+
+  it("the plain fan is kept where it works: the first step comes first", () => {
+    const rows = [
+      { key: "a", x: 300, y: 100 },
+      { key: "b", x: 300, y: 300 },
+    ];
+    expect(radialFanTier({ centre, radius, side: 1, rows, obstacles: [] })?.tier).toBe(0);
+  });
+
+  it("too many rows for a gap: the lowest share one exit and fan out nested", () => {
+    // Eight more rows below, the lowest crowding the label.
+    const rows = [
+      ...MANY.rows,
+      ...Array.from({ length: 8 }, (_, i) => ({ key: `x${i}`, x: 152 - 3 * i, y: 568 + 47 * i })),
+    ];
+    const found = radialFanTier({ ...MANY, rows });
+    expect(found?.tier).toBe(4);
+    // The lowest rows share one exit.
+    const exits = rows.map((r) => start(found?.lines.get(r.key) as string));
+    const shared = exits.filter(
+      (e, i) => i > 0 && e.x === exits[i - 1].x && e.y === exits[i - 1].y,
+    );
+    expect(shared.length).toBeGreaterThan(0);
+    const sampled = rows.map((r) => samplePath(found?.lines.get(r.key) as string));
+    for (let i = 0; i < sampled.length; i++)
+      for (let j = i + 1; j < sampled.length; j++)
+        expect(crosses(sampled[i], sampled[j])).toBe(false);
+  });
+
+  it("while rows glide the step found at rest is drawn again", () => {
+    const rest = radialFanTier(MANY);
+    expect(rest).toBeDefined();
+    const again = radialFan({ ...MANY, force: true, tier: rest?.tier });
+    for (const r of MANY.rows) expect(again?.get(r.key)).toBe(rest?.lines.get(r.key));
+  });
+
+  it("a gap never moves a line past the horizontal or beyond 80 degrees (review 09.12.2026)", () => {
+    // All rows above the node, a label pushing the lowest ones down.
+    const fan = {
+      centre: { x: 0, y: 0 },
+      radius: 12,
+      side: 1 as const,
+      lead: 6,
+      obstacles: [],
+      rows: [
+        [187, -132],
+        [180, -119],
+        [179, -117],
+        [186, -90],
+        [179, -74],
+        [185, -54],
+        [186, -43],
+        [186, -26],
+        [186, -8],
+      ].map(([x, y], i) => ({ key: `u${i}`, x, y })),
+      boxes: [{ left: 83, top: -95, right: 97, bottom: -81 }],
+    };
+    const found = radialFanTier(fan);
+    if (!found) return;
+    let previous = Number.NEGATIVE_INFINITY;
+    for (const r of fan.rows) {
+      const e = start(found.lines.get(r.key) as string);
+      const a = Math.atan2(e.y - fan.centre.y, e.x - fan.centre.x);
+      expect(Math.abs(deg(a))).toBeLessThanOrEqual(80.5);
+      // A row above the node leaves level or upwards.
+      expect(a).toBeLessThanOrEqual(1e-6);
+      expect(a).toBeGreaterThanOrEqual(previous - 1e-6);
+      previous = a;
+    }
+  });
+
+  it("a line with no clear way of its own: radial all the same, said not free (L-23)", () => {
+    const rows = [
+      { key: "a", x: 300, y: 100 },
+      { key: "b", x: 300, y: 300 },
+    ];
+    // A node right in front of the rows, level with the house.
+    const found = radialFanTier({
+      centre,
+      radius,
+      side: 1,
+      rows,
+      obstacles: [{ x: 220, y: 200, r: 200 }],
+    });
+    expect(found?.lines.size).toBe(2);
+    expect(found?.free).toBe(false);
   });
 });

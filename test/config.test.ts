@@ -524,6 +524,12 @@ describe("list and ring defaults (L-1, R-1)", () => {
 });
 
 describe("defaults (section 3)", () => {
+  it("draws radial lines unless flow.radial is false (L-16, 09.12.2026)", () => {
+    expect(normalizeConfig(cfg()).flow.radial).toBe(true);
+    expect(normalizeConfig(cfg({ flow: { radial: true } })).flow.radial).toBe(true);
+    expect(normalizeConfig(cfg({ flow: { radial: false } })).flow.radial).toBe(false);
+  });
+
   it("fills in every documented default", () => {
     const config = normalizeConfig(cfg());
     expect(config.title).toBeUndefined();
@@ -559,7 +565,7 @@ describe("defaults (section 3)", () => {
       inactiveLines: "show",
       batteryTask: "zero_grid",
       lines: "curved",
-      radial: false,
+      radial: true,
       design: "none",
       dotSize: 100,
       lineWidth: 100,
@@ -709,7 +715,7 @@ describe("numeric ranges (schema rules)", () => {
       inactiveLines: "show",
       batteryTask: "zero_grid",
       lines: "curved",
-      radial: false,
+      radial: true,
       design: "none",
       dotSize: 100,
       lineWidth: 100,

@@ -56,8 +56,8 @@ export class FanLayer {
   private readonly lines = new Map<string, FanLine>();
   private readonly holeId = `el-fan-hole-${++layers}`;
   /**
-   * A path of the card's own instead of the plain curve: the exit along the
-   * radius (L-16), or the PV lines through their split point (PV-7).
+   * A path of the card's own instead of the plain curve: radial lines
+   * (L-16) or field lines (L-23), each from its own exit.
    */
   route?: (origin: { x: number; y: number }, row: { x: number; y: number }) => string;
   /** Dots run from the rows into the node - the PV fan, where power flows in (PV-7). */

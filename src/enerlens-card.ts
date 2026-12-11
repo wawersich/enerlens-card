@@ -49,7 +49,7 @@ import { HoldTracker } from "./hold";
 import { localize } from "./localize";
 import { buildModel, buildModelFrom, readPowerW } from "./model";
 import { applyStatus, fetchLastKnownStatus, readStatus, statusOptions } from "./outage";
-import { type Arc, arcEase, arcGeometry, arcShift } from "./render/arc";
+import { type Arc, arcEase, glideCurve, listArc, listShift } from "./render/arc";
 import {
   type DetailNode,
   type DetailRequest,
@@ -62,16 +62,16 @@ import { DotLayer, type DotTechnique, detectTechnique } from "./render/dots";
 import { FanLayer } from "./render/fan";
 import {
   type Box,
+  type FieldFan,
+  type FieldLay,
   type Obstacle,
-  type Point,
   type RadialFan,
   exitDirection,
   fanPath,
+  fieldFan,
   placeBlock,
   placeBlocks,
-  radialFan,
-  splitPoint,
-  trunkPath,
+  radialFanTier,
 } from "./render/fan-path";
 import { NODE_R, VIEW_W, geometryFor, holesPathOf } from "./render/geometry";
 import { groundIsDark, seeThrough } from "./render/ground";
@@ -280,13 +280,40 @@ class EnerLensCard extends LitElement {
    * rows move the answer is kept, so no line flips between two looks.
    */
   private readonly _radialOk: { consumer?: boolean; solar?: boolean } = {};
+  /** The step of the radial fallback each fan took at rest (L-16, 09.12.2026). */
+  private readonly _radialTier: { consumer?: number; solar?: number } = {};
+  /**
+   * The last decision per fan with what it was made from, to half a pixel:
+   * a draw with the same geometry takes it again - the steps cost up to five
+   * full checks - and a value update that moves nothing keeps its step.
+   */
+  private _radialMemo: {
+    consumer?: { key: string; lines?: Map<string, string>; tier?: number; free?: boolean };
+    solar?: { key: string; lines?: Map<string, string>; tier?: number; free?: boolean };
+  } = {};
+  /** Whether each radial fan found a free lay at rest; else it has the fewest crossings (L-23). */
+  private readonly _radialFree: { consumer?: boolean; solar?: boolean } = {};
+  /**
+   * Field lines (L-23), per fan: the lay decided at rest from this geometry
+   * (to half a pixel), the lay it glides from and since when, and the lines
+   * of the decision.
+   */
+  private _fieldState: {
+    consumer?: FieldState;
+    solar?: FieldState;
+  } = {};
+  /** What the last field decision found, per fan - for the checks (webkit-check). */
+  private readonly _fieldFound: {
+    consumer?: FieldLay & { share: number; crossings: number; hits: number };
+    solar?: FieldLay & { share: number; crossings: number; hits: number };
+  } = {};
   /** Rows are moving in the draw under way. */
   private _fanMoving = false;
   /**
    * The arc each block of rows stands on (LZ-17): where it glides from and
    * to, and since when. Cleared whenever the next arc should simply be there.
    */
-  private readonly _arcs = new Map<"consumer" | "solar", { from: Arc; to: Arc; start: number }>();
+  private readonly _arcs = new Map<"main" | "side", { from: Arc; to: Arc; start: number }>();
   /** The shift last written to each row, so a draw writes only what changed. */
   private _arcWritten = new WeakMap<HTMLElement, string>();
   /** Some row carries a shift - only then is there anything to take back. */
@@ -865,7 +892,18 @@ class EnerLensCard extends LitElement {
   };
   /** How much the browser stretches motion paths (issue #7, render/path-zoom.ts). */
   private _pathZoom = 1;
-  private readonly _onWindowResize = () => this._measurePathZoom();
+  private readonly _onWindowResize = () => {
+    this._measurePathZoom();
+    // A new zoom moves text by fractions of a pixel without resizing the
+    // card: the rows' arc and lines follow on the next frame, not on the next
+    // tick (LZ-17 "G" measures the whole list's middle).
+    if (this._zoomFrame !== undefined) return;
+    this._zoomFrame = requestAnimationFrame(() => {
+      this._zoomFrame = undefined;
+      if (this.isConnected) this._updateFan();
+    });
+  };
+  private _zoomFrame?: number;
 
   set hass(real: HomeAssistant) {
     this._realHass = real;
@@ -1285,6 +1323,8 @@ class EnerLensCard extends LitElement {
     this._arcs.clear();
     this._radialOk.consumer = undefined;
     this._radialOk.solar = undefined;
+    this._radialMemo = {};
+    this._fieldState = {};
     this._entityIds = collectEntityIds(this._config);
     this._chargeIds = collectChargeIds(this._config);
     this._extraIds = collectExtraIds(this._config);
@@ -1395,11 +1435,11 @@ class EnerLensCard extends LitElement {
       // for a new row keeps the arc gliding.
       if (this.offsetWidth !== this._arcWidth) this._arcs.clear();
       this._arcWidth = this.offsetWidth;
-      this._fanMoving = this._fanFollow !== undefined;
       this._measure();
       // The rows may have moved without a render - a late font, a column
-      // that got its width. Cheap: the fan writes only what changed.
-      this._drawFan();
+      // that got its width. Cheap: the fan writes only what changed; an arc
+      // set gliding here is followed to its end (LZ-17).
+      this._updateFan();
       // A new layout may come with a new zoom (issue #7, render/path-zoom.ts).
       this._measurePathZoom();
     });
@@ -1785,14 +1825,16 @@ class EnerLensCard extends LitElement {
   private _updateFan(): void {
     // Asked before drawing: the render that starts a glide already moves.
     const gliding = this._rows.gliding(this.renderRoot.querySelector(".body"));
-    this._fanMoving = this._fanFollow !== undefined || gliding || this._arcGliding();
+    this._fanMoving =
+      this._fanFollow !== undefined || gliding || this._arcGliding() || this._fieldGliding();
     this._drawFan();
     // Rows glide for GLIDE_MS after a reorder. The lines follow them frame by
     // frame - measured mid-transform, getBoundingClientRect reports where a
     // row is drawn, not where it will land - but only while one is under way:
     // most renders move no row, and the loop used to run after each of them.
     if (!this._visible || typeof requestAnimationFrame !== "function") return;
-    if (!gliding && !this._arcGliding()) return;
+    // A field fan's new lay may have begun to glide in that draw (L-23).
+    if (!gliding && !this._arcGliding() && !this._fieldGliding()) return;
     // A glide that starts while the loop runs gets its full time too.
     this._fanFollowUntil = performance.now() + FAN_FOLLOW_MAX_MS;
     // A loop already running is left be; it asks the rows itself.
@@ -1807,10 +1849,13 @@ class EnerLensCard extends LitElement {
         this._visible &&
         ((performance.now() < this._fanFollowUntil &&
           this._rows.gliding(this.renderRoot.querySelector(".body"))) ||
-          this._arcGliding());
+          this._arcGliding() ||
+          this._fieldGliding());
       this._fanMoving = more;
       this._drawFan();
-      if (more) this._fanFollow = requestAnimationFrame(step);
+      // A field fan may have decided a new lay in this last frame: its glide
+      // is followed to the end too (review 11.12.2026).
+      if (more || this._fieldGliding()) this._fanFollow = requestAnimationFrame(step);
     };
     this._fanFollow = requestAnimationFrame(step);
   }
@@ -1836,9 +1881,10 @@ class EnerLensCard extends LitElement {
   }
 
   /**
-   * The arched list (LZ-17): beside the drawing each row moves in towards its
-   * node by how far it stands above or below it - the consumers around the
-   * house, the PV rows around PV. Measured on the layout without the arc, in
+   * The arched list (LZ-17 "G"): all rows of a list - PV rows and consumers -
+   * stand on one arc around the middle of the list; each row moves in by how
+   * far it stands from that middle, the row nearest it stays out. Measured on
+   * the layout without the arc, in
    * the card's own pixels whatever scales it from outside (issue #7), every
    * draw - so a row gliding up or down takes its place on the arc as it goes.
    * The arc itself glides when it changes; the first one, one after an edit,
@@ -1851,7 +1897,16 @@ class EnerLensCard extends LitElement {
       typeof CSS !== "undefined" &&
       typeof CSS.supports === "function" &&
       CSS.supports("translate", "1px 0px");
+    // Beside the drawing or below it: a switch starts every fan afresh.
+    const nowStacked = !!root.querySelector(".body")?.classList.contains("stacked");
+    if (this._arcStacked !== nowStacked) {
+      this._radialOk.consumer = undefined;
+      this._radialOk.solar = undefined;
+      this._radialMemo = {};
+      this._fieldState = {};
+    }
     if (!on) {
+      this._arcStacked = nowStacked;
       this._arcs.clear();
       if (!this._arcAny) return;
       for (const row of root.querySelectorAll<HTMLElement>(".rows .row, .pv-rows .row")) {
@@ -1868,17 +1923,34 @@ class EnerLensCard extends LitElement {
     const scale = body.offsetWidth > 0 && b.width > 0 ? b.width / body.offsetWidth : 1;
     const x = (v: number) => (v - b.left) / scale;
     const y = (v: number) => (v - b.top) / scale;
-    // Beside the drawing or below it: a switch between the two jumps.
-    const stacked = this._stacked;
+    // Beside the drawing or below it, as drawn - not as just decided: a draw
+    // between the decision and the render would measure the old layout and
+    // glide from it (review 26.11.2026). A switch between the two jumps.
+    const stacked = body.classList.contains("stacked");
     if (this._arcStacked !== stacked) {
       this._arcs.clear();
       this._radialOk.consumer = undefined;
       this._radialOk.solar = undefined;
+      this._radialMemo = {};
+      this._fieldState = {};
     }
     this._arcStacked = stacked;
     const snap = !this._animationsWanted || !this._visible;
     const now = performance.now();
     const nodes = [...root.querySelectorAll<HTMLElement>(".node")];
+    // First every block is measured, then each list gets one arc over all
+    // its rows (LZ-17 "G", Markus 21./22./26.11.2026): PV rows and consumers
+    // of one list together; the mirrored PV list on the left its own.
+    type Measured = {
+      group: "main" | "side";
+      side: 1 | -1;
+      rows: HTMLElement[];
+      ys: number[];
+      live: boolean[];
+      atRest: number[];
+      free: number;
+    };
+    const measured: Measured[] = [];
     for (const [kind, blockSel, nodeSel] of [
       ["consumer", ".rows", ".node.house"],
       ["solar", ".pv-rows", ".node.solar"],
@@ -1886,10 +1958,7 @@ class EnerLensCard extends LitElement {
       const block = root.querySelector(blockSel) as HTMLElement | null;
       const node = root.querySelector(nodeSel) as HTMLElement | null;
       const rows = [...(block?.querySelectorAll<HTMLElement>(".row") ?? [])];
-      if (!block || !node || rows.length === 0) {
-        this._arcs.delete(kind);
-        continue;
-      }
+      if (!block || !node || rows.length === 0) continue;
       const side: 1 | -1 = !stacked && block.parentElement?.classList.contains("pv-side") ? -1 : 1;
       const boxes = rows.map((row) => row.getBoundingClientRect());
       const ys = boxes.map((r) => y(r.top + r.height / 2));
@@ -1906,42 +1975,26 @@ class EnerLensCard extends LitElement {
           return ys[i];
         }
       });
+      const atRest = rest.filter((_, i) => live[i]);
+      if (atRest.length === 0) continue;
       const blockBox = block.getBoundingClientRect();
+      const group = side === -1 ? "side" : "main";
       if (stacked) {
-        // Below the drawing the lines gather at the left of the block,
-        // halfway down (L-13): the rows stand on an arc around that point,
-        // moving in across the runway towards it.
-        const gatherY = y(blockBox.top + blockBox.height / 2);
+        // Below the drawing the rows move in across the runway towards the
+        // point their lines gather at (L-13); the room is the runway.
         const reach = Math.min(
           ...rows.map((row, i) => {
+            if (!live[i]) return Number.POSITIVE_INFINITY;
             const marks = [row.querySelector(".swatch"), row.querySelector(".charge-ring")]
               .filter((el): el is Element => el !== null)
               .map((el) => el.getBoundingClientRect().left);
             return (marks.length ? Math.min(...marks) : boxes[i].left) - boxes[i].left;
           }),
         );
-        this._glideArc(
-          kind,
-          arcGeometry({
-            side: 1,
-            nodeY: gatherY,
-            nodeEdge: x(blockBox.left),
-            rowsEdge: x(blockBox.left) + reach / scale,
-            rows: rest.filter((_, i) => live[i]),
-            minRadius: 160 * growth(this._plotScale),
-          }),
-          snap,
-          now,
-          rows,
-          ys,
-          live,
-          gatherY,
-          1,
-        );
+        measured.push({ group, side: 1, rows, ys, live, atRest, free: reach / scale });
         continue;
       }
       const n = node.getBoundingClientRect();
-      const nodeY = y(n.top + n.height / 2);
       // The rows' own edge, without the arc: the block does not move
       // sideways; a frame's line or a charge ring may reach past the row.
       const reach = Math.max(
@@ -1961,8 +2014,9 @@ class EnerLensCard extends LitElement {
       // The node's edge - and that of any other node beside the rows, by
       // its clearance, so no row moves into it (the house beside the PV rows).
       const half = (i: number) => boxes[i].height / 2 / scale;
-      const top = Math.min(...rest.map((v, i) => v - half(i)));
-      const bottom = Math.max(...rest.map((v, i) => v + half(i)));
+      const shown = rest.map((v, i) => [v, i] as const).filter(([, i]) => live[i]);
+      const top = Math.min(...shown.map(([v, i]) => v - half(i)));
+      const bottom = Math.max(...shown.map(([v, i]) => v + half(i)));
       const edges = [side === 1 ? x(n.right) : x(n.left)];
       const beside = (o: DOMRect, clear: number) =>
         y(o.bottom) + clear >= top && y(o.top) - clear <= bottom;
@@ -1983,45 +2037,68 @@ class EnerLensCard extends LitElement {
         edges.push(side === 1 ? x(o.right) + 8 : x(o.left) - 8);
       }
       const nodeEdge = side === 1 ? Math.max(...edges) : Math.min(...edges);
-      const target = arcGeometry({
-        side,
-        nodeY,
-        nodeEdge,
-        rowsEdge,
-        rows: rest.filter((_, i) => live[i]),
-        minRadius: 160 * growth(this._plotScale),
-      });
-      this._glideArc(kind, target, snap, now, rows, ys, live, nodeY, side);
+      measured.push({ group, side, rows, ys, live, atRest, free: side * (rowsEdge - nodeEdge) });
+    }
+    const minRadius = 160 * growth(this._plotScale);
+    for (const group of ["main", "side"] as const) {
+      const blocks = measured.filter((m) => m.group === group);
+      if (blocks.length === 0) {
+        this._arcs.delete(group);
+        continue;
+      }
+      const target = listArc(
+        blocks.map((m) => ({ rows: m.atRest, free: m.free })),
+        minRadius,
+      );
+      const arc = this._glideArc(group, target, snap, now);
+      for (const m of blocks) this._shiftRows(m.rows, m.ys, m.live, arc, m.side);
     }
   }
 
   /**
-   * Takes a block's arc towards `target` - at once, or gliding from where it
-   * stands (LZ-17) - and moves each row onto it.
+   * Takes a list's arc towards `target` - at once, or gliding from where it
+   * stands, middle included (LZ-17, L-8) - and returns where it stands now.
    */
-  private _glideArc(
-    kind: "consumer" | "solar",
-    target: Arc,
-    snap: boolean,
-    now: number,
+  private _glideArc(group: "main" | "side", target: Arc, snap: boolean, now: number): Arc {
+    const was = this._arcs.get(group);
+    if (!was || snap) {
+      this._arcs.set(group, { from: target, to: target, start: now - GLIDE_MS });
+      return target;
+    }
+    const t = (now - was.start) / GLIDE_MS;
+    const arc = arcEase(was.from, was.to, t);
+    // Two straight lists are the same, wherever their middle (review 26.11.2026).
+    if (target.M <= 0 && was.to.M <= 0) {
+      this._arcs.set(group, { from: target, to: target, start: now - GLIDE_MS });
+      return target;
+    }
+    const moved = (a?: number, b?: number) => Math.abs((a ?? 0) - (b ?? 0)) > 0.5;
+    if (
+      moved(target.M, was.to.M) ||
+      moved(target.R, was.to.R) ||
+      moved(target.cy, was.to.cy) ||
+      moved(target.lift, was.to.lift)
+    ) {
+      this._arcs.set(group, { from: arc, to: target, start: now });
+    } else if (t >= 1) {
+      // A change too small to glide is taken as it is, so the arc does not
+      // stay off the middle by up to half a pixel for good.
+      this._arcs.set(group, { from: target, to: target, start: was.start });
+      return target;
+    }
+    return arc;
+  }
+
+  /** Moves each row of a block onto its list's arc. */
+  private _shiftRows(
     rows: HTMLElement[],
     ys: number[],
     live: boolean[],
-    nodeY: number,
+    arc: Arc,
     side: 1 | -1,
   ): void {
-    const was = this._arcs.get(kind);
-    let arc: Arc = target;
-    if (!was || snap) {
-      this._arcs.set(kind, { from: target, to: target, start: now - GLIDE_MS });
-    } else {
-      arc = arcEase(was.from, was.to, (now - was.start) / GLIDE_MS);
-      if (Math.abs(target.M - was.to.M) > 0.5 || Math.abs(target.R - was.to.R) > 0.5) {
-        this._arcs.set(kind, { from: arc, to: target, start: now });
-      }
-    }
     rows.forEach((row, i) => {
-      const shift = live[i] ? arcShift(ys[i] - nodeY, arc) : 0;
+      const shift = live[i] ? listShift(ys[i], arc) : 0;
       const value = shift > 0.05 ? `${(-side * shift).toFixed(1)}px 0px` : "";
       // A render may have rewritten the row's style and taken the shift with it.
       if (this._arcWritten.get(row) === value && (value === "" || row.style.translate !== ""))
@@ -2287,18 +2364,91 @@ class EnerLensCard extends LitElement {
     kind: "consumer" | "solar",
     fan: RadialFan | undefined,
   ): Map<string, string> | undefined {
-    // An option of the card; without it every fan is drawn as before.
+    // On by default; flow.radial: false draws field lines instead (L-23).
     if (this._config?.flow.radial !== true || !fan) {
       this._radialOk[kind] = false;
       return undefined;
     }
     const before = this._radialOk[kind];
     if (this._fanMoving && before !== undefined) {
-      return before ? radialFan({ ...fan, force: true }) : undefined;
+      // The step found at rest, so no line changes its look mid-move.
+      return before
+        ? radialFanTier({ ...fan, force: true, tier: this._radialTier[kind] })?.lines
+        : undefined;
     }
-    const lines = radialFan(fan);
-    this._radialOk[kind] = lines !== undefined;
-    return lines;
+    const key = this._fanKey(fan);
+    const memo = this._radialMemo[kind];
+    if (memo && memo.key === key && this._radialOk[kind] === (memo.lines !== undefined)) {
+      return memo.lines;
+    }
+    // Radial whatever the room: with no free step the one with the fewest
+    // crossings (L-23, 10.12.2026) - one common point would be tighter still.
+    const found = radialFanTier(fan);
+    this._radialOk[kind] = found !== undefined;
+    this._radialTier[kind] = found?.tier;
+    this._radialFree[kind] = found?.free;
+    this._radialMemo[kind] = { key, lines: found?.lines, tier: found?.tier, free: found?.free };
+    return found?.lines;
+  }
+
+  /** What a fan's lay is decided from, to half a pixel - for the memos. */
+  private _fanKey(fan: RadialFan | FieldFan): string {
+    const r = (v: number) => Math.round(v * 2) / 2;
+    return JSON.stringify([
+      r(fan.centre.x),
+      r(fan.centre.y),
+      r(fan.radius),
+      fan.side,
+      r(fan.lead ?? 10),
+      fan.rows.map((row) => [row.key, r(row.x), r(row.y)]),
+      fan.obstacles.map((o) => [r(o.x), r(o.y), r(o.r)]),
+      (fan.boxes ?? []).map((b) => [r(b.left), r(b.top), r(b.right), r(b.bottom)]),
+      (fan.others ?? []).join("|"),
+    ]);
+  }
+
+  /**
+   * Field lines (L-23): one point while there is room, the exits apart the
+   * tighter it gets, the whole fan bending later or spreading further where
+   * something is in the way. Decided at rest; a new decision glides from the
+   * lay drawn to the new one in GLIDE_MS (Markus 10.12.2026), and while rows
+   * glide the lay stands as decided.
+   */
+  private _fieldLines(kind: "consumer" | "solar", fan: FieldFan): Map<string, string> {
+    const now = performance.now();
+    const state = this._fieldState[kind];
+    if (this._fanMoving && state) return fieldFan({ ...fan, lay: fieldEase(state, now) }).lines;
+    const key = this._fanKey(fan);
+    if (state && state.key === key) {
+      if (now - state.start >= GLIDE_MS) return state.lines;
+      return fieldFan({ ...fan, lay: fieldEase(state, now) }).lines;
+    }
+    const found = fieldFan(fan);
+    // What glides is the lay as drawn - share, common direction, bend - so
+    // rows coming or going move no exit at once (review 11.12.2026).
+    const to: DrawnLay = { share: found.share, a0: found.a0, late: found.lay.late };
+    const same = state !== undefined && sameLay(state.to, to);
+    const snap = !state || !this._animationsWanted || !this._visible;
+    const from = !state || snap ? to : same ? state.from : fieldEase(state, now);
+    const start = !state || snap ? now - GLIDE_MS : same ? state.start : now;
+    const next: FieldState = { key, from: drawn(from), to, start, lines: found.lines };
+    this._fieldState[kind] = next;
+    this._fieldFound[kind] = {
+      share: found.share,
+      ...found.lay,
+      crossings: found.crossings,
+      hits: found.hits,
+    };
+    if (now - start >= GLIDE_MS) return found.lines;
+    return fieldFan({ ...fan, lay: fieldEase(next, now) }).lines;
+  }
+
+  /** A field fan on its way from one lay to the next (L-23). */
+  private _fieldGliding(): boolean {
+    const now = performance.now();
+    return [this._fieldState.consumer, this._fieldState.solar].some(
+      (state) => state !== undefined && now - state.start < GLIDE_MS,
+    );
   }
 
   /**
@@ -2342,28 +2492,25 @@ class EnerLensCard extends LitElement {
       return;
     }
     const exit = this._exit(house, fanRows, origin, 1);
-    const old =
-      exit.dir.y !== 0 ? (o: Point, r: Point) => fanPath(o, exit.dir, r, exit.lead) : undefined;
-    const radial = this._radialLines("consumer", {
+    const fan = {
       centre: exit.centre,
       radius: exit.radius,
-      side: 1,
+      side: 1 as const,
       rows: fanRows,
       ...this._keepClear(house, origin),
       lead: exit.lead,
-    });
-    this._fan.route = radial
-      ? (o, r) =>
-          radial.get((r as { key?: string }).key ?? "") ?? fanPath(o, exit.dir, r, exit.lead)
-      : old;
+    };
+    // Radial lines by default (L-16); with flow.radial: false field lines (L-23).
+    const lines = this._radialLines("consumer", fan) ?? this._fieldLines("consumer", fan);
+    this._fan.route = (o, r) =>
+      lines.get((r as { key?: string }).key ?? "") ?? fanPath(o, exit.dir, r, exit.lead);
     this._fan.update(fanRows, exit.start, size, this._animationsWanted, exit.hole);
   }
 
   /**
    * The PV fan (PV-7): from each PV row into the PV node, dots running in.
-   * Beside the drawing the lines leave the node together and part at one
-   * point, as close to it as the house allows - none crosses another, none
-   * the house or the consumers' lines. Stacked, they gather at the left of
+   * Beside the drawing radial lines (L-16) or field lines (L-23), like the
+   * consumers' and giving way to them. Stacked, they gather at the left of
    * the PV block, where the PV icon stands (L-13).
    */
   private _drawSolarFan(): void {
@@ -2418,8 +2565,6 @@ class EnerLensCard extends LitElement {
     const h = house.getBoundingClientRect();
     const houseY = h.top + h.height / 2 - origin.top;
     const fanEdge = h.right - origin.left + 16;
-    const rowX =
-      side === 1 ? Math.min(...fanRows.map((r) => r.x)) : Math.max(...fanRows.map((r) => r.x));
     const noGo = side === 1 ? (x: number, y: number) => x < fanEdge && y > houseY - 6 : undefined;
     const fan = {
       centre: exit.centre,
@@ -2431,36 +2576,18 @@ class EnerLensCard extends LitElement {
       noGo,
       lead: exit.lead,
     };
-    // The consumers' lines are drawn first; the PV fan gives way (L-16).
-    let radial = this._radialLines("solar", { ...fan, others: this._fan?.drawnPaths() ?? [] });
-    if (!radial && !this._fanMoving && this._radialOk.consumer) {
-      // No radial PV fan beside radial consumer lines: the consumers go back
-      // to their common exit, which the PV trunk was made to pass (PV-7) -
-      // and the PV fan tries once more beside those.
-      this._radialOk.consumer = false;
-      this._fanMoving = true;
-      this._drawConsumerFan();
-      this._fanMoving = false;
-      radial = this._radialLines("solar", { ...fan, others: this._fan?.drawnPaths() ?? [] });
-    }
-    // The split point only where the trunk is drawn: it is the costly part.
-    let xs: number | undefined;
-    const trunk = (o: Point, r: Point) => {
-      xs ??= splitPoint(
-        exit.start,
-        fanRows.map((row) => row.y),
-        rowX,
-        side,
-        obstacles,
-        noGo,
-        exit.dir,
-        exit.lead,
-      );
-      return trunkPath(o, exit.dir, xs, r, exit.lead);
-    };
-    this._solarFan.route = radial
-      ? (o, r) => radial.get((r as { key?: string }).key ?? "") ?? trunk(o, r)
-      : trunk;
+    // The consumers' lines are drawn first; the PV fan gives way (L-16,
+    // L-23). Radial or field lines alike, no trunk any more (L-23).
+    // Against the consumers' decided lines, not a glide's passing ones
+    // (review 11.12.2026).
+    const decided =
+      this._config.flow.radial !== true ? this._fieldState.consumer?.lines : undefined;
+    const others = decided ? [...decided.values()] : (this._fan?.drawnPaths() ?? []);
+    const lines =
+      this._radialLines("solar", { ...fan, others }) ??
+      this._fieldLines("solar", { ...fan, others });
+    this._solarFan.route = (o, r) =>
+      lines.get((r as { key?: string }).key ?? "") ?? fanPath(o, exit.dir, r, exit.lead);
     this._solarFan.update(fanRows, exit.start, size, this._animationsWanted, exit.hole);
   }
 
@@ -2631,6 +2758,8 @@ class EnerLensCard extends LitElement {
     this.renderRoot.removeEventListener("transitionend", this._onTransitionEnd);
     this._pause(Date.now());
     window.removeEventListener("resize", this._onWindowResize);
+    if (this._zoomFrame !== undefined) cancelAnimationFrame(this._zoomFrame);
+    this._zoomFrame = undefined;
     this._motionQuery?.removeEventListener?.("change", this._onMotionChange);
     this._motionQuery = undefined;
     this._dots?.destroy();
@@ -2818,3 +2947,44 @@ console.info(
 );
 
 export { ConfigError, type Config };
+
+/** A field fan as drawn (L-23): how far apart, from which common direction, how late it bends. */
+interface DrawnLay {
+  share: number;
+  a0: number;
+  late: number;
+}
+
+/** A field fan's lay (L-23): decided from `key`, gliding `from` → `to` since `start`. */
+interface FieldState {
+  key: string;
+  from: DrawnLay;
+  to: DrawnLay;
+  start: number;
+  lines: Map<string, string>;
+}
+
+/** Where a field fan's lay stands at `now`, with the curve of the rows' glide (L-8). */
+function fieldEase(state: FieldState, now: number): FieldLay {
+  const t = (now - state.start) / GLIDE_MS;
+  const g = t >= 1 ? 1 : glideCurve(Math.max(0, t));
+  const at = (a: number, b: number) => a + (b - a) * g;
+  return {
+    k: 0,
+    share: at(state.from.share, state.to.share),
+    a0: at(state.from.a0, state.to.a0),
+    late: at(state.from.late, state.to.late),
+  };
+}
+
+function drawn(lay: FieldLay | DrawnLay): DrawnLay {
+  return { share: lay.share ?? 0, a0: lay.a0 ?? 0, late: lay.late };
+}
+
+function sameLay(a: DrawnLay, b: DrawnLay): boolean {
+  return (
+    Math.abs(a.share - b.share) < 1e-6 &&
+    Math.abs(a.a0 - b.a0) < 1e-6 &&
+    Math.abs(a.late - b.late) < 1e-6
+  );
+}

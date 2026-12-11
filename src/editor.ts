@@ -1017,7 +1017,7 @@ function toFlat(config: RawConfig): FlatConfig {
     title: config.title,
     layout: config.layout,
     flow_lines: config.flow?.lines,
-    flow_radial: config.flow?.radial === true,
+    flow_radial: config.flow?.radial !== false,
     battery_soc: e.battery_soc,
     grid_status: typeof status === "string" ? status : statusRecord?.entity,
     grid_status_outage: statusRecord?.outage,
@@ -1686,8 +1686,8 @@ function fromFlat(flat: FlatConfig, previous: RawConfig): RawConfig {
         prune({
           ...rec(previous.flow),
           lines: flat.flow_lines,
-          // Only an on is written (L-16).
-          radial: flat.flow_radial === true ? true : undefined,
+          // On by default: only an off is written (L-16).
+          radial: flat.flow_radial === false ? false : undefined,
           inactive_lines: flat.inactive_lines,
           animation: flat.animation,
           design: flat.design,

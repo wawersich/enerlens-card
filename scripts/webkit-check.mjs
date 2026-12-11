@@ -98,6 +98,11 @@ const SCENES = [
   "arctall",
   "arcpvonly",
   "arcextras",
+  "arcbelowpv",
+  "arcpvnoradial",
+  "arcpvone",
+  "arcleftone",
+  "arctrianglegap",
   // One PV entity with its row (PV-11).
   "pvone",
   "pvoneleft",
@@ -107,6 +112,19 @@ const SCENES = [
   "radial",
   "radialleft",
   "radialtrianglebatt",
+  "radialmany",
+  "radialmanytri",
+  // flow.radial: false - field lines: one point while there is room, apart
+  // when tight (L-23, 10.12.2026); below the drawing the gathering point.
+  "noradial",
+  "noradialpv",
+  "noradialbelow",
+  "noradialtriangle",
+  "noradialtrianglebatt",
+  "noradialright",
+  "noradialleft",
+  "noradialmany",
+  "noradialmanytri",
   // The history line (LZ-18), fed by invented statistics.
   "history",
   "historyinline",

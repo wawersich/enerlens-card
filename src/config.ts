@@ -1862,7 +1862,7 @@ function readConfig(raw: RawConfig, hass?: HomeAssistant): Config {
         layout === "cross" ? "curved" : "straight",
         hass,
       ),
-      radial: readBoolean(rawFlow.radial, "flow.radial", false, hass),
+      radial: readBoolean(rawFlow.radial, "flow.radial", true, hass),
       inactiveLines: readEnum(
         rawFlow.inactive_lines,
         INACTIVE_LINES,

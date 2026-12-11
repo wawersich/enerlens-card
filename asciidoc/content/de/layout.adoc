@@ -53,19 +53,28 @@ Im Editor unter *Darstellung* stehen *Anordnung* und *Linienform*, gleich nach
 Erscheinungsbild und Inhaltsbreite. Die Linienform ist beim Kreuz geschwungen,
 bei den anderen Anordnungen gerade; beides lässt sich umstellen.
 
-*Linien radial* (`flow.radial`, im Editor _Linien radial aus dem Kreis_): Jede
-Linie zur Liste verlässt ihren Kreis auf eigenem Radius, in Richtung ihrer
-Zeile, statt dass alle an einem Punkt beginnen. Eine Linie, die einen anderen
+*Linien radial* (`flow.radial`, im Editor _Linien radial aus dem Kreis_,
+Standard: an): Jede Linie zur Liste verlässt ihren Kreis auf eigenem Radius,
+in Richtung ihrer Zeile, statt dass alle an einem Punkt beginnen. Eine Linie, die einen anderen
 Kreis oder eine Beschriftung streifen würde, dreht zur Liste hin, bis sie frei
 ist; keine zwei Linien kreuzen sich. Steht die Liste unter der Zeichnung,
-kommen die Linien radial aus dem Haus-Symbol. Geht es einmal nicht ohne
-Kreuzung, zeichnet die Karte die Linien wie ohne die Option.
+kommen die Linien radial aus dem Haus-Symbol. Bei vielen Zeilen auf einer
+schmalen Karte halten die Linien einen kleinen Abstand am Kreis oder teilen
+sich unten einen Austritt und fächern dann auf. Geht es gar nicht ohne
+Kreuzung, nimmt die Karte die Lage mit den wenigsten Kreuzungen.
+
+Ausgeschaltet beginnen alle Linien eines Fächers an einem Punkt, solange
+Platz ist. Je enger es wird, desto weiter rücken die Austritte auseinander,
+wie Feldlinien. Steht etwas im Weg, verformt sich der ganze Fächer
+gleichmäßig: Alle Linien biegen später ab, und erst wenn das nicht reicht,
+gehen die Austritte weiter auseinander. Verbraucher- und PV-Linien verhalten
+sich dabei gleich.
 
 *Bogenförmige Liste* (`list.arc`, im Editor _Bogenförmige Liste_): Die Zeilen
-stehen auf einem Bogen – Verbraucher ums Haus, PV-Zeilen um die PV, unter der
-Zeichnung um den Punkt, an dem sich die Linien sammeln. Die Zeile auf Höhe
-ihres Kreises bleibt außen, die anderen rücken zur Zeichnung hin, höchstens
-um die Hälfte des freien Raums. Kurze Listen und schmale Karten bekommen
+einer Liste – PV-Zeilen und Verbraucher – stehen auf einem gemeinsamen Bogen,
+neben und unter der Zeichnung; bei „Quadrat · PV links“ hat jede Seite ihren
+eigenen. Die Zeilen in der Mitte der Liste bleiben außen, die anderen rücken
+zur Zeichnung hin, höchstens um die Hälfte des freien Raums. Kurze Listen und schmale Karten bekommen
 deshalb nur einen flachen Bogen. Namen und Werte stehen dann nicht mehr
 untereinander. Beide Optionen passen zueinander, jede geht auch allein.
 
@@ -84,7 +93,7 @@ Einspeisen und Laden. In beiden Dreiecken stehen sie wie beim Kreuz.
 layout: square_left        # cross | square_right | square_left | triangle | triangle_battery
 flow:
   lines: curved            # curved | straight
-  radial: true             # Linien radial (Standard false)
+  radial: false            # aus einem Punkt, eng: auseinander (Standard true: radial)
 list:
   arc: true                # bogenförmige Liste (Standard false)
 ----

@@ -130,8 +130,8 @@ link:consumers.html[Zusatzwerte an den Verbrauchern].
 *Mehr Werte in der Liste, Rahmen, Bogen.* Jede Zeile der Verbraucherliste kann
 mehrere Werte als Text mitbringen – etwa die kWh von heute, eine Temperatur,
 den Ladestand des Autos – und in einem Rahmen ihrer Farbe stehen. Die Liste
-kann im Bogen um das Haus stehen. Unabhängig davon können die Linien radial
-aus ihrem Kreis kommen. Jedes davon ist ein eigener Schalter. Siehe
+kann im Bogen stehen. Unabhängig davon kommen die Linien radial
+aus ihrem Kreis, auf Wunsch auch aus einem Punkt, solange Platz ist. Jedes davon ist ein eigener Schalter. Siehe
 link:consumers.html[Zusatzwerte an den Verbrauchern] und
 link:layout.html[Anordnungen].
 

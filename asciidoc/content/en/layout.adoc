@@ -54,18 +54,26 @@ In the editor, *Display* has *Arrangement* and *Line form*, right after
 appearance and content width. The line form is curved for the cross and
 straight for the other arrangements; both can be changed.
 
-*Radial lines* (`flow.radial`, in the editor _Radial lines from the circle_):
-each line to the list leaves its circle on its own radius, towards its row,
-instead of all starting at one point. A line that would graze another circle
+*Radial lines* (`flow.radial`, in the editor _Radial lines from the circle_,
+default: on): each line to the list leaves its circle on its own radius,
+towards its row, instead of all starting at one point. A line that would graze another circle
 or a label turns towards the list until it is clear; no two lines cross.
 With the list below the drawing, the lines leave the house symbol radially.
-Where that cannot be had without a crossing, the card draws the lines as
-without the option.
+With many rows on a narrow card the lines keep a small gap on the circle or
+share one exit low down and fan out from there. Where it cannot be had
+without a crossing at all, the card takes the layout with the fewest crossings.
+
+Switched off, all lines of a fan start at one point while there is room. The
+tighter it gets, the further the exits move apart, like field lines. Where
+something is in the way the whole fan deforms alike: all lines bend later,
+and only where that is not enough do the exits move further apart. Consumer
+and PV lines behave the same.
 
 *Arched list* (`list.arc`, in the editor _Arched list_): the rows stand on an
-arc - consumers around the house, PV rows around PV, below the drawing around
-the point where the lines gather. The row level with its circle stays out,
-the others move in towards the drawing, by at most half the free room. Short
+arc - all rows of a list, PV rows and consumers, on one arc, beside and below
+the drawing; with "Square · solar left" each side has its own. The rows in the
+middle of the list stay out, the others move in towards the drawing, by at
+most half the free room. Short
 lists and narrow cards therefore get only a flat arc. Names and values then
 no longer stand in line. The two options go together, and each works alone.
 
@@ -84,7 +92,7 @@ export and charging. In both triangles they stand as in the cross.
 layout: square_left        # cross | square_right | square_left | triangle | triangle_battery
 flow:
   lines: curved            # curved | straight
-  radial: true             # radial lines (default false)
+  radial: false            # one point, apart when tight (default true: radial)
 list:
   arc: true                # arched list (default false)
 ----

@@ -51,15 +51,31 @@ const rawScene = params.get("scene") ?? "plain";
 // arcbelow: below the cross, around the point the lines gather at; arcone: a single
 // row, which does not move; arctall: more rows than the drawing is high;
 // arcpvonly: PV rows without the consumers' list; arcextras: wide labels at
-// the nodes. All of them with radial lines (flow.radial, L-16); radial,
-// radialleft, radialtrianglebatt: radial lines with a straight list.
+// the nodes. All of them with radial lines (flow.radial, L-16, the default
+// since 09.12.2026); radial, radialleft, radialtrianglebatt: radial lines
+// with a straight list.
 const ARC = { arc: "plain", arcpv: "pvcross", arcright: "right", arcleft: "left", arctriangle: "triangle",
   arctrianglebatt: "trianglebatt", arcscaled: "pvcross", arcvalues: "values", arcclear: "clear",
-  arcbelow: "below", arcone: "plain", arctall: "plain", arcpvonly: "pvcross", arcextras: "extras" };
-const RADIAL = { radial: "plain", radialleft: "left", radialtrianglebatt: "trianglebatt" };
+  arcbelow: "below", arcone: "plain", arctall: "plain", arcpvonly: "pvcross", arcextras: "extras",
+  // One arc over the whole list (LZ-17 "G", 26.11.2026): PV rows and consumers
+  // below the drawing; beside it without radial lines; one PV entity with
+  // the consumers; one PV row alone on the left (straight); a triangle with
+  // a gap between the blocks.
+  arcbelowpv: "pvcross", arcpvnoradial: "pvcross", arcpvone: "pvcross", arcleftone: "left", arctrianglegap: "triangle" };
+const RADIAL = { radial: "plain", radialleft: "left", radialtrianglebatt: "trianglebatt",
+  // Many rows on a narrow card, framed and arched (L-16, 09.12.2026): the
+  // lowest lines turn off the house's label; the fan must stay radial.
+  radialmany: "pvcross", radialmanytri: "triangle" };
 // pvone...: one PV entity with its row (PV-11) - beside the cross, left of a
 // square, below the drawing, and with radial lines.
 const PVONE = { pvone: "pvcross", pvoneleft: "left", pvonebelow: "pvcross", pvoneradial: "pvcross" };
+// noradial...: flow.radial: false (L-16, 09.12.2026) - never radial; beside
+// the drawing field lines (L-23, 10.12.2026): one point while there is room,
+// apart when tight. Beside the cross, with PV rows, below the drawing, the
+// triangles, square right and left, many rows on a narrow card.
+const NORADIAL = { noradial: "plain", noradialpv: "pvcross", noradialbelow: "below", noradialtriangle: "triangle",
+  noradialtrianglebatt: "trianglebatt", noradialright: "right", noradialleft: "left",
+  noradialmany: "pvcross", noradialmanytri: "triangle" };
 const pvoneScene = rawScene in PVONE;
 // valuecol...: the value column below the drawing (L-22), in W so the figures
 // differ in width - valuecolpv: PV rows above, a history line beside the
@@ -78,7 +94,7 @@ const HISTORY = { history: "plain", historyinline: "plain", historybelow: "plain
 const historyScene = rawScene in HISTORY;
 const arcScene = rawScene in ARC;
 const radialScene = arcScene || rawScene in RADIAL;
-let scene = arcScene ? ARC[rawScene] : HISTORY[rawScene] ?? RADIAL[rawScene] ?? PVONE[rawScene] ?? VALUECOL[rawScene] ?? rawScene;
+let scene = arcScene ? ARC[rawScene] : HISTORY[rawScene] ?? RADIAL[rawScene] ?? PVONE[rawScene] ?? VALUECOL[rawScene] ?? NORADIAL[rawScene] ?? rawScene;
 // scaledpv: the cross with PV rows, scaled to 80 %, without the arc - the
 // same drawing as arcscaled, to tell the arc's part apart.
 if (rawScene === "scaledpv") scene = "pvcross";
@@ -126,6 +142,7 @@ const states = Object.fromEntries([
   W("sensor.s", 6000), W("sensor.g", 1500), W("sensor.h", 4500), W("sensor.b", -3000),
   W("sensor.c1", 2400), W("sensor.c2", 1200), W("sensor.c3", 600),
   W("sensor.c4", 450), W("sensor.c5", 380), W("sensor.c6", 260), W("sensor.c7", 150), W("sensor.c8", 90),
+  W("sensor.c9", 80), W("sensor.c10", 70), W("sensor.c11", 60), W("sensor.c12", 50), W("sensor.c13", 40),
   W("sensor.pv1", 3500), W("sensor.pv2", 1800), W("sensor.pv3", 700),
   // Extra values (Z-1): a figure in the PV circle, and a label field at every
   // node, wide enough to need the room and the width limits of Z-3 and Z-8.
@@ -191,7 +208,9 @@ const config = {
     : {}),
   ...(ringOff ? { ring: { enabled: false } } : {}),
 };
+// Radial is the default; these scenes said so before it was (kept as is).
 if (radialScene || rawScene === "pvoneradial") config.flow = { ...config.flow, radial: true };
+if (rawScene in NORADIAL) config.flow = { ...config.flow, radial: false };
 if (pvoneScene) {
   config.entities = { ...config.entities, solar: "sensor.s" };
   if (rawScene === "pvonebelow") config.list = { ...config.list, always_below: true };
@@ -211,6 +230,13 @@ if (historyScene) {
 }
 if (arcScene) {
   config.list = { ...(config.list ?? {}), arc: true };
+  if (rawScene === "arcbelowpv") config.list.always_below = true;
+  if (rawScene === "arcpvnoradial") config.flow = { ...config.flow, radial: false };
+  if (rawScene === "arcpvone" || rawScene === "arcleftone") config.entities = { ...config.entities, solar: "sensor.s" };
+  if (rawScene === "arctrianglegap") {
+    config.entities = { ...config.entities, solar: config.entities.solar.slice(0, 2) };
+    config.consumers = config.consumers.slice(0, 2);
+  }
   if (rawScene === "arcpvonly") config.list.enabled = false;
   // One row: the first consumer held in the list, everything else - the
   // rest too - below the threshold.
@@ -222,6 +248,13 @@ if (arcScene) {
     config.consumers.splice(3, 0, ...["c4", "c5", "c6", "c7", "c8"].map((c, i) =>
       ({ entity: `sensor.${c}`, name: ["Herd", "Trockner", "Pumpe", "Server", "Licht"][i] })));
   }
+}
+if (["radialmany", "radialmanytri", "noradialmany", "noradialmanytri"].includes(rawScene)) {
+  config.consumers.splice(3, 0, ...["c4", "c5", "c6", "c7", "c8", "c9", "c10", "c11", "c12", "c13"].map((c, i) =>
+    ({ entity: `sensor.${c}`, name: ["Herd", "Trockner", "Pumpe", "Server", "Licht", "Sauna", "Teich", "Garage", "Werkstatt", "Boiler"][i] })));
+  config.list = { ...(config.list ?? {}), frame: true, arc: true };
+  config.min_consumer_w = 1;
+  document.getElementById("host").style.width = "500px";
 }
 card.setConfig(config);
 /*
@@ -586,8 +619,10 @@ function mixedRows(root) {
  * Radial fan lines (L-16, 13.11.2026), in words: each line leaves its own
  * node on the circle, keeps radius + 14 px from every other node and out of
  * every node's label, and crosses no other line - of its fan or the other.
- * A fan the card had to draw as before is named, since none of these scenes
- * should need it.
+ * Every scene must find a free lay: a radial fan with none (drawn with the
+ * fewest crossings, L-23) is named. With flow.radial: false a radial fan is
+ * named, and beside the drawing the field lines (L-23) are held to the same
+ * rules - from the circle, clear of nodes and labels, no crossings.
  */
 function radialLines(root) {
   // Below the drawing the lines leave the symbol at their gathering point.
@@ -612,8 +647,15 @@ function radialLines(root) {
     const paths = [...(svg?.querySelectorAll("path.fan-line") ?? [])];
     if (!svg || !own || !paths.length) continue;
     const wanted = card._config?.flow?.radial === true;
+    const field = !wanted && !stacked;
     if (wanted && card._radialOk?.[kind] !== true) found.push(`${name}-Fächer nicht radial`);
+    if (wanted && card._radialFree?.[kind] === false) found.push(`${name}-Fächer ohne freie Lage`);
     if (!wanted && card._radialOk?.[kind] === true) found.push(`${name}-Fächer radial ohne die Option`);
+    if (field) {
+      const f = card._fieldFound?.[kind];
+      if (!f) found.push(`${name}-Feldlinien nicht gezeichnet`);
+      else if (f.crossings || f.hits) found.push(`${name}-Feldlinien ohne freie Lage (${f.crossings} Kreuzungen, ${f.hits} Treffer)`);
+    }
     const c = circleOf(own);
     if (stacked) c.r += 3;
     const others = stacked ? [] : [...root.querySelectorAll(".node")].filter((n) => n !== own).map(circleOf);
@@ -621,8 +663,17 @@ function radialLines(root) {
     lines.forEach((pts, i) => {
       const key = paths[i].dataset.key;
       const off = Math.hypot(pts[0].x - c.x, pts[0].y - c.y) - c.r;
-      if (wanted && Math.abs(off) > 2) found.push(`${name} ${key}: Linie beginnt ${off.toFixed(1)} px neben dem Kreis`);
-      if (card._radialOk?.[kind] !== true) return;
+      if ((wanted || field) && Math.abs(off) > 2) found.push(`${name} ${key}: Linie beginnt ${off.toFixed(1)} px neben dem Kreis`);
+      if (!wanted && !field) return;
+      // Each line leaves within 80 degrees of the horizontal, on its row's
+      // side of it: a row above leaves level or upwards (L-16, 09.12.2026).
+      if (!stacked && wanted) {
+        const side = paths[i].closest(".pv-side") || own.closest(".pv-side") ? -1 : Math.sign(pts.at(-1).x - c.x) || 1;
+        const a = Math.atan2(pts[0].y - c.y, side * (pts[0].x - c.x)) * 180 / Math.PI;
+        const rowAbove = pts.at(-1).y < c.y;
+        if (Math.abs(a) > 81) found.push(`${name} ${key}: Austritt ${a.toFixed(0)}°`);
+        if ((rowAbove && a > 1) || (!rowAbove && a < -1)) found.push(`${name} ${key}: Austritt auf der falschen Seite (${a.toFixed(0)}°)`);
+      }
       for (const o of others) {
         const near = Math.min(...pts.map((p) => Math.hypot(p.x - o.x, p.y - o.y))) - o.r;
         if (near < 13) found.push(`${name} ${key}: Linie ${near.toFixed(1)} px an einem anderen Knoten`);
@@ -640,20 +691,28 @@ function radialLines(root) {
         if (pts.some((p) => p.x < edge - 1 && p.y > hy - 5)) found.push(`PV ${key}: Linie im Bereich rechts unter dem Haus`);
       }
     });
-    // Only radial fans promise not to cross; the common exit shares a start.
-    if (wanted && card._radialOk?.[kind] === true) lines.forEach((pts) => all.push({ name, pts }));
+    // Radial and field lines promise not to cross; below the drawing the
+    // lines without the option share their gathering point.
+    if (wanted || field) lines.forEach((pts) => all.push({ name, pts, field }));
   }
   const turn = (p, q, r) => (q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x);
   const crossing = (a, b) => {
     for (let i = 1; i < a.length; i++) for (let j = 1; j < b.length; j++) {
       const d1 = turn(b[j - 1], b[j], a[i - 1]), d2 = turn(b[j - 1], b[j], a[i]);
       const d3 = turn(a[i - 1], a[i], b[j - 1]), d4 = turn(a[i - 1], a[i], b[j]);
-      if (d1 * d2 < -0.01 && d3 * d4 < -0.01) return true;
+      if (d1 * d2 < -0.01 && d3 * d4 < -0.01) return a[i];
     }
-    return false;
+    return undefined;
   };
   for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) {
-    if (crossing(all[i].pts, all[j].pts)) found.push(`Linien kreuzen sich (${all[i].name}/${all[j].name})`);
+    const at = crossing(all[i].pts, all[j].pts);
+    if (!at) continue;
+    // Field lines from one point run together along the straight piece out
+    // of the circle (L-23): where they part is no crossing (rounding only).
+    const a0 = all[i].pts[0], b0 = all[j].pts[0];
+    const shared = all[i].field && all[j].field && Math.hypot(a0.x - b0.x, a0.y - b0.y) < 1;
+    if (shared && Math.hypot(at.x - a0.x, at.y - a0.y) < 24 * (card._screenRatio?.() ?? 1)) continue;
+    found.push(`Linien kreuzen sich (${all[i].name}/${all[j].name}) bei ${(at.x - a0.x).toFixed(1)},${(at.y - a0.y).toFixed(1)} vom Start`);
   }
   return found;
 }
@@ -695,56 +754,73 @@ function arcRows(root) {
   if (!arcScene) return [];
   const found = [];
   const stacked = !!root.querySelector(".body.stacked");
+  const scale = scaleOf(root);
   const shiftOf = (row) => {
     const m = /(-?[\d.]+)px/.exec(row.style.translate || "");
     return m ? Number(m[1]) : 0;
   };
-  const blocks = [[".rows", ".node.house", "Verbraucher"], [".pv-rows", ".node.solar", "PV"]];
-  for (const [sel, nodeSel, name] of blocks) {
-    const block = root.querySelector(sel);
-    const node = root.querySelector(nodeSel);
-    if (!block || !node) continue;
-    const rows = [...block.querySelectorAll(".row")];
-    const side = block.parentElement.classList.contains("pv-side") ? -1 : 1;
+  // The room one block may move into, without the arc (LZ-17): beside the
+  // drawing from its node (and the neighbour node, labels) to the rows,
+  // below it the runway up to the marks.
+  const freeOf = (block, node, name, side, rows, shifts) => {
+    const bb = block.getBoundingClientRect();
+    if (stacked) {
+      const marks = rows.map((r, i) => r.querySelector(".swatch").getBoundingClientRect().left + shifts[i] * scale);
+      return Math.min(...marks) - bb.left;
+    }
+    const n = node.getBoundingClientRect();
+    let edge = side === 1 ? n.right : n.left;
+    const top = Math.min(...rows.map((r) => r.getBoundingClientRect().top));
+    const bottom = Math.max(...rows.map((r) => r.getBoundingClientRect().bottom));
+    const beside = (o, c) => o.bottom + c >= top && o.top - c <= bottom;
+    const outer = (v) => { edge = side === 1 ? Math.max(edge, v) : Math.min(edge, v); };
+    if (name === "PV") for (const other of root.querySelectorAll(".node:not(.solar)")) {
+      const o = other.getBoundingClientRect();
+      if (beside(o, 14)) outer(side === 1 ? o.right + 14 : o.left - 14);
+    }
+    for (const label of root.querySelectorAll(".node .label")) {
+      const o = label.getBoundingClientRect();
+      if (o.width && beside(o, 4)) outer(side === 1 ? o.right + 8 : o.left - 8);
+    }
+    return side === 1 ? bb.left - edge : edge - bb.right;
+  };
+  // One arc over a whole list (LZ-17 "G"): PV rows and consumers of one list
+  // together, around the middle of their row centres; the row nearest that
+  // middle stays out, the outermost rows move in alike, and no row moves in
+  // less than one nearer the middle.
+  for (const list of root.querySelectorAll(".list")) {
+    const side = list.classList.contains("pv-side") ? -1 : 1;
+    const parts = [[".pv-rows", ".node.solar", "PV"], [".rows", ".node.house", "Verbraucher"]]
+      .map(([sel, nodeSel, name]) => ({ block: list.querySelector(sel), node: root.querySelector(nodeSel), name }))
+      .filter((p) => p.block && p.node);
+    const rows = parts.flatMap((p) => [...p.block.querySelectorAll(".row")]).filter((r) => r.getBoundingClientRect().height > 0);
+    if (!rows.length) continue;
     const shifts = rows.map((r) => -side * shiftOf(r));
     if (rawScene === "arcone") {
-      if (shifts.some((s) => Math.abs(s) > 0.05)) found.push(`${name}: Zeilen gerückt, wo die Liste gerade bleibt`);
+      if (shifts.some((s) => Math.abs(s) > 0.05)) found.push("Zeilen gerückt, wo die Liste gerade bleibt");
       continue;
     }
-    if (rows.length < 2) continue;
-    const bb = block.getBoundingClientRect();
-    const n = stacked ? { top: bb.top, height: bb.height, left: bb.left, right: bb.left } : node.getBoundingClientRect();
-    const cy = n.top + n.height / 2;
-    const ds = rows.map((r) => { const b = r.getBoundingClientRect(); return Math.abs(b.top + b.height / 2 - cy); });
-    if (shifts.some((s) => s < -0.05)) found.push(`${name}: Zeile rückt nach außen`);
-    if (Math.max(...shifts) < 1) found.push(`${name}: kein Bogen zu sehen`);
+    if (shifts.some((s) => s < -0.05)) found.push("Zeile rückt nach außen");
+    if (rows.length < 3) {
+      if (shifts.some((s) => s > 0.5)) found.push("zwei Zeilen nicht gerade");
+      continue;
+    }
+    const ys = rows.map((r) => { const b = r.getBoundingClientRect(); return b.top + b.height / 2; });
+    const cy = (Math.min(...ys) + Math.max(...ys)) / 2;
+    const ds = ys.map((v) => Math.abs(v - cy));
+    if (Math.max(...shifts) < 1) found.push("kein Bogen zu sehen");
     const order = ds.map((d, i) => [d, shifts[i]]).sort((a, b) => a[0] - b[0]);
+    if (order[0][1] > 0.5) found.push(`Zeile an der Mitte rückt ${order[0][1].toFixed(1)} px ein`);
     for (let i = 1; i < order.length; i++) {
-      if (order[i][1] < order[i - 1][1] - 0.2) found.push(`${name}: weiter entfernte Zeile rückt weniger ein`);
+      if (order[i][1] < order[i - 1][1] - 0.2) found.push("weiter entfernte Zeile rückt weniger ein");
     }
-    const marks = rows.map((r, i) => r.querySelector(".swatch").getBoundingClientRect().left + shifts[i] * scaleOf(root));
-    let edge = side === 1 ? n.right : n.left;
-    if (!stacked) {
-      const top = Math.min(...rows.map((r) => r.getBoundingClientRect().top));
-      const bottom = Math.max(...rows.map((r) => r.getBoundingClientRect().bottom));
-      const beside = (o, c) => o.bottom + c >= top && o.top - c <= bottom;
-      const outer = (v) => { edge = side === 1 ? Math.max(edge, v) : Math.min(edge, v); };
-      if (name === "PV") for (const other of root.querySelectorAll(".node:not(.solar)")) {
-        const o = other.getBoundingClientRect();
-        if (beside(o, 14)) outer(side === 1 ? o.right + 14 : o.left - 14);
-      }
-      for (const label of root.querySelectorAll(".node .label")) {
-        const o = label.getBoundingClientRect();
-        if (o.width && beside(o, 4)) outer(side === 1 ? o.right + 8 : o.left - 8);
-      }
-    }
-    const free = stacked
-      ? Math.min(...marks) - bb.left
-      : side === 1
-        ? bb.left - edge
-        : edge - bb.right;
-    const scale = scaleOf(root);
-    if (Math.max(...shifts) * scale > free / 2 + 1) found.push(`${name}: rückt mehr als die Hälfte des Raums ein`);
+    const top = ys.indexOf(Math.min(...ys)), bottom = ys.indexOf(Math.max(...ys));
+    if (Math.abs(shifts[top] - shifts[bottom]) > 0.5) found.push(`oberste und unterste Zeile ungleich: ${shifts[top].toFixed(1)} / ${shifts[bottom].toFixed(1)} px`);
+    const frees = parts.map((p) => {
+      const own = [...p.block.querySelectorAll(".row")].filter((r) => r.getBoundingClientRect().height > 0);
+      return own.length ? freeOf(p.block, p.node, p.name, side, own, own.map((r) => -side * shiftOf(r))) : Infinity;
+    });
+    if (Math.max(...shifts) * scale > Math.min(...frees) / 2 + 1) found.push("rückt mehr als die Hälfte des Raums ein");
   }
   // Each line ends where its row now begins (frame, mark or row edge).
   for (const [svgSel, rowSel] of [["svg.fan:not(.pv-fan)", ".rows .row"], ["svg.pv-fan", ".pv-rows .row"]]) {

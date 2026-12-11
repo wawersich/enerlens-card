@@ -19,23 +19,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   entries*) puts each consumer row and the rest in a rounded frame of its
   colour, like a pill. `frame: true` on a consumer or the rest (editor:
   *Frame around this entry*) frames just that entry, e.g. a pinned one.
-- **Radial lines to the list:** `flow.radial` (editor: *Radial lines from
-  the circle*) lets each line beside the drawing leave its circle on its own
-  radius, towards its row, instead of all from one point; the PV lines then
-  share no trunk. A line that would pass another circle or a label turns
-  towards the list until it is clear, and no two lines cross. Where that
-  cannot be had, the fan is drawn as without the option.
+- **Radial lines to the list, on by default:** each line beside the drawing
+  leaves its circle on its own radius, towards its row, instead of all from
+  one point; the PV lines then share no trunk. Below the drawing they leave
+  the house (or PV) symbol the same way. A line that would pass another
+  circle or a label turns towards the list until it is clear, and no two
+  lines cross. With many rows on a narrow card the lines keep a small gap on
+  the circle or share one exit as a nested bundle that fans out; where
+  nothing is clear the layout with the fewest crossings is drawn. **This
+  changes the look of every card with a list.** For lines from one point
+  instead (see the next entry), switch off *Radial lines from the circle* in
+  the editor, or set `flow.radial: false`.
+- **Lines from one point spread when it gets tight:** with radial lines off,
+  every line of a fan leaves one point while there is room; the tighter it
+  gets, the further the exits move apart, like field lines. Where something
+  is in the way the whole fan bends later, all lines alike, before the exits
+  spread further. The PV lines behave like the consumer lines and no longer
+  run along a common trunk. Before, on a narrow card with a long list, the
+  common exit sat low on the house and the upper lines ran along the circle.
 - **History line in the list:** `list.history` (editor: *History line for
   consumers* / *for PV rows*) gives each row - the rest too - a small line of
   its rough power over the last 12 hours (1 to 24 to choose), from Home
   Assistant's five-minute statistics, each on its own scale. It stands next to
   the power where there is room, otherwise below the row; none in the energy
   mode.
-- **Arched list:** `list.arc` (editor: *Arched list*) stands the rows beside
-  the drawing on an arc - the consumers around the house, the PV rows around
-  PV. The row level with its circle stays out, the others move in towards
-  the drawing, by at most half the free room. Below the drawing they stand
-  around the point where the lines gather.
+- **Arched list:** `list.arc` (editor: *Arched list*) stands all rows of a
+  list - PV rows and consumers - on one arc, beside and below the drawing.
+  The rows in the middle stay out, the others move in towards the drawing,
+  by at most half the free room. With *Square · solar left* each side has an
+  arc of its own.
 - **All PV sources always in the list:** `list.solar_always` (editor:
   *Always show all PV sources*) keeps every PV source on its row, at 0 W too,
   whatever the list scope - a source switched off for the night stands at

@@ -495,17 +495,44 @@ describe("editor - colours, icons and thresholds", () => {
     expect(off.list).toEqual({ solar: true });
   });
 
-  it("writes the radial-lines switch only when on, and reads it back (L-16)", async () => {
+  it("shows the radial-lines switch on by default and writes it only when off (L-16)", async () => {
     const el = await mount({
       type: "custom:enerlens-card",
       entities: { solar: "sensor.solar", grid: "sensor.grid" },
     });
     expect(findField(el, "flow_radial")).toBeDefined();
-    const on = await change(el, { flow_radial: true });
-    expect(on.flow).toEqual({ radial: true });
     expect(form(el).data.flow_radial).toBe(true);
     const off = await change(el, { flow_radial: false });
-    expect(off.flow).toBeUndefined();
+    expect(off.flow).toEqual({ radial: false });
+    const reopened = await mount(off);
+    expect(form(reopened).data.flow_radial).toBe(false);
+    const on = await change(reopened, { flow_radial: true });
+    expect(on.flow).toBeUndefined();
+  });
+
+  it("keeps an explicit radial: true from older YAML reading as on (L-16)", async () => {
+    const el = await mount({
+      type: "custom:enerlens-card",
+      entities: { solar: "sensor.solar", grid: "sensor.grid" },
+      flow: { radial: true },
+    });
+    expect(form(el).data.flow_radial).toBe(true);
+    // An edit elsewhere keeps it.
+    const titled = await change(el, { title: "Haus" });
+    expect(titled.flow).toEqual({ radial: true });
+  });
+
+  it("switches radial lines off and on beside other line settings, touching only its key (L-16)", async () => {
+    const el = await mount({
+      type: "custom:enerlens-card",
+      entities: { solar: "sensor.solar", grid: "sensor.grid" },
+      flow: { lines: "straight", min_w: 5 },
+    });
+    const off = await change(el, { flow_radial: false });
+    expect(off.flow).toEqual({ lines: "straight", min_w: 5, radial: false });
+    const reopened = await mount(off);
+    const on = await change(reopened, { flow_radial: true });
+    expect(on.flow).toEqual({ lines: "straight", min_w: 5 });
   });
 
   it("offers the arc switch beside the frame switch, named in both languages (LZ-17)", async () => {

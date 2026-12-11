@@ -1,13 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  exitDirection,
-  fanPath,
-  placeBlock,
-  placeBlocks,
-  samplePath,
-  splitPoint,
-  trunkPath,
-} from "../src/render/fan-path";
+import { exitDirection, fanPath, placeBlock, placeBlocks } from "../src/render/fan-path";
 
 /*
  * Geometry of the fans and the lists beside the drawing (REQ L-16, L-17,
@@ -63,64 +55,6 @@ describe("the path of one fan line", () => {
   it("to the left, mirrored", () => {
     const d = fanPath({ x: 210, y: 50 }, { x: -1, y: 0 }, { x: 10, y: 90 });
     expect(d).toBe("M210.0,50.0 C150.0,50.0 150.0,90.0 90.0,90.0 L10.0,90.0");
-  });
-});
-
-describe("PV-7: the split point past the house", () => {
-  const house = { x: 150, y: 150, r: 40 };
-
-  it("at the node while the house is not in the way", () => {
-    const xs = splitPoint({ x: 50, y: 50 }, [20, 40, 60], 300, 1, [house]);
-    expect(xs).toBe(50);
-  });
-
-  it("further out while rows have to pass the house", () => {
-    const xs = splitPoint({ x: 50, y: 50 }, [40, 120, 200, 240], 300, 1, [house]);
-    expect(xs).toBeGreaterThan(50);
-    expect(xs).toBeLessThanOrEqual(292);
-  });
-
-  it("the more rows down there, the further out", () => {
-    const few = splitPoint({ x: 50, y: 50 }, [40, 120], 300, 1, [house]);
-    const many = splitPoint({ x: 50, y: 50 }, [40, 120, 200, 260], 300, 1, [house]);
-    expect(many).toBeGreaterThanOrEqual(few);
-  });
-
-  it("an extra no-go area pushes it further too", () => {
-    const plain = splitPoint({ x: 50, y: 50 }, [40, 180], 300, 1, [house]);
-    const kept = splitPoint(
-      { x: 50, y: 50 },
-      [40, 180],
-      300,
-      1,
-      [house],
-      (x, y) => x < 230 && y > 140,
-    );
-    expect(kept).toBeGreaterThan(plain);
-  });
-
-  it("the drawn lines keep clear, with an aimed exit too (10 sources, 24.10.2026)", () => {
-    // The bottom row ran through the house ring: the check had tested a
-    // simpler curve than the one drawn.
-    // Measured on the 486 px card with ten sources: PV exit, house and its
-    // clearance, rows.
-    const origin = { x: 178.6, y: 191.9 };
-    const dir = { x: 0.945, y: -0.328 };
-    const home = { x: 225.5, y: 287.5, r: 52.5 };
-    const rowYs = [18, 46, 74, 102, 130, 158, 186, 214, 242, 270];
-    const xs = splitPoint(origin, rowYs, 320.5, 1, [home], undefined, dir, 7.6);
-    for (const y of rowYs) {
-      for (const pt of samplePath(trunkPath(origin, dir, xs, { x: 320.5, y }, 7.6))) {
-        expect(Math.hypot(pt.x - home.x, pt.y - home.y)).toBeGreaterThanOrEqual(home.r);
-      }
-    }
-  });
-
-  it("to the left, mirrored", () => {
-    const grid = { x: 150, y: 150, r: 40 };
-    const xs = splitPoint({ x: 250, y: 50 }, [40, 120, 200, 240], 0, -1, [grid]);
-    expect(xs).toBeLessThan(250);
-    expect(xs).toBeGreaterThanOrEqual(8);
   });
 });
 

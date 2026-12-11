@@ -146,8 +146,9 @@ alle einen Rahmen, und der Schalter am Eintrag ist ausgegraut. Die übrigen Zeil
 rücken so ein, dass Marken, Namen und Werte untereinander stehen; ein Farbband an
 einer Zeile ohne Rahmen hat dieselbe Form, nur ohne Linie.
 
-Die Zeilen können auch auf einem Bogen um das Haus stehen (`list.arc`), und die
-Linien radial aus dem Kreis kommen (`flow.radial`) – siehe _Anordnungen_.
+Die Zeilen können auch auf einem Bogen stehen (`list.arc`). Die Linien kommen
+radial aus dem Kreis; mit `flow.radial: false` aus einem Punkt, solange Platz
+ist, und auseinander, je enger es wird – siehe _Anordnungen_.
 
 *Verlaufslinie:* Mit `list.history.consumers: true` (im Editor unter _Darstellung_
 _Verlaufslinie bei Verbrauchern_) zeigt jede Verbraucher-Zeile – auch der Rest –
