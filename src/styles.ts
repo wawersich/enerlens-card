@@ -1418,8 +1418,8 @@ export const styles = css`
     bottom: 3px;
   }
 
-  /* The frame (LZ-8): each row of consumers and the rest in a rounded frame
-     of its colour, filled with the card's background - see-through on a
+  /* The frame (LZ-8): each row of a framed block - consumers and the rest,
+     or the PV rows - in a rounded frame of its colour, filled with the card's background - see-through on a
      see-through card (K-16). The row's own pitch (L-9, LZ-2) holds inside it;
      8 px between the rows. Drawn as an element of its own behind the row, so
      the fan line can end on it. */
@@ -1427,7 +1427,7 @@ export const styles = css`
      the line to mark, name and value. A row without values is as high as its
      mark plus that room, never higher than the pitch of L-9; a row with
      values has 6 px above and below its block. */
-  .list.framed .rows .row {
+  .list.framed .framed-block .row {
     isolation: isolate;
     padding-inline: var(--el-frame-pad);
     --el-frame-h: min(var(--el-row-h, 34px), calc(var(--el-swatch) + 2 * var(--el-frame-pad)));
@@ -1435,16 +1435,23 @@ export const styles = css`
     --el-frame-r: min(16px, calc(var(--el-frame-h) / 2));
   }
 
-  .list.framed .rows .row.with-values {
+  .list.framed .framed-block .row.with-values {
     --el-row-pad: var(--el-frame-pad);
     min-height: 0;
     --el-frame-r: 16px;
   }
 
-  /* The PV rows have no frame yet (PV part), but keep the consumers' indent,
-     so marks, names and values stand one below the other (PV-7). */
-  .list.framed:not(.stacked) .pv-rows .row {
+  /* A block without frame in a framed list keeps the framed block's indent,
+     so marks, names and values stand one below the other (PV-7, LZ-8). */
+  .list.framed:not(.stacked) .rows:not(.framed-block) .row,
+  .list.framed:not(.stacked) .pv-rows:not(.framed-block) .row {
     padding-inline: var(--el-frame-pad);
+  }
+
+  /* Two framed blocks: 8 px between their frames as between two rows - the
+     PV rows' 10 px margin and 1 px more (LZ-8; _placeLists keeps the same). */
+  .list.framed .pv-rows.framed-block + .rows.framed-block {
+    margin-top: 1px;
   }
 
   /* The room between the frame's line and mark or value: 6 px (Markus
@@ -1454,7 +1461,7 @@ export const styles = css`
   }
 
   /* 8 px between the frames, which lie 1.5 px outside their rows. */
-  .list.framed .rows .row + .row {
+  .list.framed .framed-block .row + .row {
     margin-top: 11px;
   }
 
@@ -1472,19 +1479,19 @@ export const styles = css`
   }
 
   /* The band tints the frame instead of reaching past it (L-19). */
-  .list.framed .rows .row.band::before {
+  .list.framed .framed-block .row.band::before {
     display: none;
   }
 
   /* A banded row without frame in a framed list: the frame's shape, tinted,
      without its line (LZ-16). See-through, as the plain band is: its fan
      line runs on to the mark and must show under it (review 09.11.2026). */
-  .list.framed .rows .row.band .frame.plain {
+  .list.framed .framed-block .row.band .frame.plain {
     box-shadow: none;
     background: color-mix(in srgb, var(--el-row-color) 14%, transparent);
   }
 
-  .list.framed .rows .row.band .frame {
+  .list.framed .framed-block .row.band .frame {
     background: color-mix(
       in srgb,
       var(--el-row-color) 14%,
@@ -1492,24 +1499,36 @@ export const styles = css`
     );
   }
 
-  .list.framed .rows .bar {
+  /* The bars of an indented block, framed or not, stay between name and
+     value (L-20, LZ-16). */
+  .list.framed .framed-block .bar,
+  .list.framed:not(.stacked) .rows:not(.framed-block) .bar,
+  .list.framed:not(.stacked) .pv-rows:not(.framed-block) .bar {
     left: calc(var(--el-frame-pad) + var(--el-swatch) + 6px);
     right: var(--el-frame-pad);
   }
 
+  /* A band in an indented block without frame reaches 6 px beyond mark and
+     value, as in a list without frames (L-19) - the indent already gives the
+     room. */
+  .list.framed:not(.stacked) .rows:not(.framed-block) .row.band::before,
+  .list.framed:not(.stacked) .pv-rows:not(.framed-block) .row.band::before {
+    inset: 1px 0;
+  }
+
   /* Neighbouring targets touch, never overlap (I-3). */
-  .list.framed .rows .row-hit {
+  .list.framed .framed-block .row-hit {
     inset: -5.5px 0;
   }
 
   /* The bars keep clear of the frame's line (review 08.11.2026). */
-  .list.framed .rows .bar.top::before,
-  .list.framed .rows .bar.top::after {
+  .list.framed .framed-block .bar.top::before,
+  .list.framed .framed-block .bar.top::after {
     top: 5px;
   }
 
-  .list.framed .rows .bar.bottom::before,
-  .list.framed .rows .bar.bottom::after {
+  .list.framed .framed-block .bar.bottom::before,
+  .list.framed .framed-block .bar.bottom::after {
     bottom: 5px;
   }
 
@@ -1720,20 +1739,20 @@ export const styles = css`
       padding-right: calc(var(--el-frame-pad) + 1.5px);
     }
 
-    .list.stacked.framed .rows {
+    .list.stacked.framed .framed-block {
       row-gap: 11px;
     }
 
-    .list.stacked.framed .rows .row {
+    .list.stacked.framed .framed-block .row {
       padding-inline: 0;
     }
 
-    .list.stacked.framed .rows .row + .row {
+    .list.stacked.framed .framed-block .row + .row {
       margin-top: 0;
     }
 
     /* The bars keep their columns, name to value (L-20). */
-    .list.stacked.framed .rows .bar {
+    .list.stacked.framed .framed-block .bar {
       left: 0;
       right: 0;
     }
@@ -1747,7 +1766,7 @@ export const styles = css`
     }
 
     /* The target covers the pill's right end too, beyond the value column. */
-    .list.stacked.framed .rows .row-hit {
+    .list.stacked.framed .framed-block .row-hit {
       right: calc((var(--el-frame-pad) + 1.5px) * -1);
     }
 

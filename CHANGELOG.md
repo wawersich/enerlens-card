@@ -15,9 +15,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   values*; numeric ones get a chart in the row's window. The card shows the
   entity's state and computes nothing. Needs this version: 1.5.2 ignores
   them, and its editor drops an `indicators` block that holds only values.
-- **Frame around the list rows:** `list.frame` (editor: *Frame around list
-  entries*) puts each consumer row and the rest in a rounded frame of its
-  colour, like a pill. `frame: true` on a consumer or the rest (editor:
+- **Frame around the list rows:** `list.consumer_frame` (editor: *Frame
+  around consumer entries*) puts each consumer row and the rest in a rounded
+  frame of its colour, like a pill; `list.solar_frame` (editor: *Frame around
+  PV rows*) does the same for the PV rows, in their source's colour. Each
+  list is framed on its own. `frame: true` on a consumer or the rest (editor:
   *Frame around this entry*) frames just that entry, e.g. a pinned one.
 - **Radial lines to the list, on by default:** each line beside the drawing
   leaves its circle on its own radius, towards its row, instead of all from

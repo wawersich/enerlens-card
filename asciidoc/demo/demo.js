@@ -426,7 +426,8 @@ function config(scene, t, data = {}) {
         list: {
           solar: data.pvRows,
           enabled: data.list,
-          ...(data.frame ? { frame: true } : {}),
+          // The demo's one frame switch frames both lists (LZ-8).
+          ...(data.frame ? { consumer_frame: true, ...(data.pvRows ? { solar_frame: true } : {}) } : {}),
           ...(data.arc ? { arc: true } : {}),
         },
         ...(data.expanded ? { view: { ...base.view, expanded: data.expanded.split(",") } } : {}),
@@ -667,7 +668,7 @@ function consumersScene(t, data) {
     }),
     { entity: "sensor.c4", name: t.c4, icon: "mdi:fridge-outline" },
   ];
-  return { consumers, ...(data.cframe === "on" ? { list: { frame: true } } : {}) };
+  return { consumers, ...(data.cframe === "on" ? { list: { consumer_frame: true } } : {}) };
 }
 
 /** The extra values of the "nodes" scene, as the switches set them (Z-1 ff.). */
@@ -812,7 +813,7 @@ const WORDS = {
     cring: "Ring (Wallbox)", cbars: "Balken (Wärmepumpe, Drucker)", b_off: "Aus", b_top: "oben", b_both: "oben und unten",
     cfill: "Füllung (Puffer)", cvalues: "Werte als Text", cidle: "Wertspalte ohne Leistung",
     i_value: "Zusatzwert", i_power: "Leistung", cpin: "Anpinnen oben/unten",
-    chigh: "Hervorheben", h_off: "Aus", h_bold: "fett", h_band: "Farbband", h_both: "beides", cframe: "Rahmen um Listen-Einträge",
+    chigh: "Hervorheben", h_off: "Aus", h_bold: "fett", h_band: "Farbband", h_both: "beides", cframe: "Rahmen um Verbraucher-Einträge",
   },
   en: {
     layout: "Arrangement", cross: "Cross", square_right: "Square · solar right", square_left: "Square · solar left",
@@ -835,7 +836,7 @@ const WORDS = {
     cring: "Ring (wallbox)", cbars: "Bars (heat pump, printer)", b_off: "Off", b_top: "top", b_both: "top and bottom",
     cfill: "Fill (buffer)", cvalues: "Values as text", cidle: "Value column without power",
     i_value: "Extra value", i_power: "Power", cpin: "Pin top/bottom",
-    chigh: "Highlight", h_off: "Off", h_bold: "bold", h_band: "colour band", h_both: "both", cframe: "Frame around list entries",
+    chigh: "Highlight", h_off: "Off", h_bold: "bold", h_band: "colour band", h_both: "both", cframe: "Frame around consumer entries",
   },
 };
 
@@ -1031,7 +1032,7 @@ function controls(host, card, lang, { set, feed, clock }) {
     if (shown.nodes) out.push(...nodesYaml(shown.nodes));
     if (want.includes("cring") || want.includes("pframe")) {
       out.push(...blockYaml("consumers", shown.consumers));
-      const list = [shown.list?.frame && "  frame: true", shown.list?.arc && "  arc: true"].filter(Boolean);
+      const list = [shown.list?.consumer_frame && "  consumer_frame: true", shown.list?.arc && "  arc: true"].filter(Boolean);
       if (list.length) out.push("list:", ...list);
       if (want.includes("pframe") && shown.flow?.radial === false) out.push("flow:", "  radial: false");
     }
@@ -1063,7 +1064,8 @@ function controls(host, card, lang, { set, feed, clock }) {
     if (pvRows || noList || arc || framed) out.push("list:");
     if (noList) out.push("  enabled: false");
     if (pvRows) out.push("  solar: true");
-    if (framed) out.push("  frame: true");
+    if (framed) out.push("  consumer_frame: true");
+    if (framed && pvRows) out.push("  solar_frame: true");
     if (arc) out.push("  arc: true");
     if (state.expanded) out.push("view:", `  expanded: [${state.expanded.split(",").join(", ")}]`);
     yaml.innerHTML = `<span class="demo-label">${w.yaml}</span><pre><code></code></pre>`;

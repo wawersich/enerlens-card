@@ -56,7 +56,8 @@ function config(over: Partial<Config["flow"]> = {}): Config {
     list: {
       enabled: true,
       alwaysBelow: false,
-      frame: false,
+      consumerFrame: false,
+      solarFrame: false,
       arc: false,
       history: { consumers: false, solar: false, place: "auto", hours: 12 },
       solar: false,

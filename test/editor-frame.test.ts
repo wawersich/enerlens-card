@@ -141,21 +141,21 @@ describe("frame switch per entry in the editor (LZ-16)", () => {
   it("is greyed out while the card frames every row, showing what the YAML says", async () => {
     const el = await mount({
       ...BASE,
-      list: { frame: true },
+      list: { consumer_frame: true },
       consumers: [{ entity: "sensor.wallbox", frame: true }, { entity: "sensor.pump" }],
     });
     for (const i of [0, 1]) expect(frameField(el, i).disabled).toBe(true);
     expect(frameForm(el, 0).data.frame).toBe(true);
     expect(frameForm(el, 1).data.frame ?? false).toBe(false);
     expect(frameForm(el, 1).computeHelper(frameField(el, 1))).toBe(
-      "Rahmen ist für alle Listen-Einträge eingeschaltet.",
+      "Rahmen ist für alle Verbraucher-Einträge eingeschaltet.",
     );
   });
 
   it("keeps the entry's frame: true while the card frames every row", async () => {
     const el = await mount({
       ...BASE,
-      list: { frame: true },
+      list: { consumer_frame: true },
       consumers: [{ entity: "sensor.wallbox", frame: true }, { entity: "sensor.pump" }],
     });
     const saved = await set(el, 0, { name: "Auto" });
@@ -166,12 +166,12 @@ describe("frame switch per entry in the editor (LZ-16)", () => {
     const el = await mount(BASE);
     const before = frameForm(el, 0);
     const forms = [...(el.shadowRoot?.querySelectorAll("ha-form") ?? [])] as Form[];
-    const global = forms.find((f) => flat(f.schema).some((x) => x.name === "list_frame"));
-    if (!global) throw new Error("no list_frame switch");
+    const global = forms.find((f) => flat(f.schema).some((x) => x.name === "list_consumer_frame"));
+    if (!global) throw new Error("no list_consumer_frame switch");
     await act(el, () =>
       global.dispatchEvent(
         new CustomEvent("value-changed", {
-          detail: { value: { ...global.data, list_frame: true } },
+          detail: { value: { ...global.data, list_consumer_frame: true } },
           bubbles: true,
           composed: true,
         }),
@@ -191,7 +191,7 @@ describe("frame switch per entry in the editor (LZ-16)", () => {
   });
 
   it("greys out the rest's switch too while the card frames every row", async () => {
-    const el = await mount({ ...BASE, list: { frame: true } });
+    const el = await mount({ ...BASE, list: { consumer_frame: true } });
     expect(frameField(el, "rest").disabled).toBe(true);
   });
 });

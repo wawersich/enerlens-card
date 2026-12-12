@@ -125,6 +125,17 @@ const SCENES = [
   "noradialleft",
   "noradialmany",
   "noradialmanytri",
+  // The frames of both lists, each on its own switch (LZ-8, 11.12.2026).
+  "pvframe",
+  "pvframesolo",
+  "pvframebelow",
+  "pvframeleft",
+  "pvframepvonly",
+  "pvframearc",
+  "pvframeclear",
+  "pvframescaled",
+  "pvframehistory",
+  "pvframeone",
   // The history line (LZ-18), fed by invented statistics.
   "history",
   "historyinline",
@@ -503,9 +514,10 @@ function problems(m, lines) {
   if (m.error) return [m.error];
   const found = [];
   if (!m.cross.dots) found.push("keine Punkte im Kreuz");
-  // arcpvonly has the PV rows alone, without the consumers' list.
-  if (!m.fan.dots && m.rawScene !== "arcpvonly") found.push("keine Punkte am Fächer");
-  if (m.rawScene === "arcpvonly" && !m.pvfan?.dots) found.push("keine Punkte am PV-Fächer");
+  // arcpvonly and pvframepvonly have the PV rows alone, without the consumers' list.
+  const pvOnly = m.rawScene === "arcpvonly" || m.rawScene === "pvframepvonly";
+  if (!m.fan.dots && !pvOnly) found.push("keine Punkte am Fächer");
+  if (pvOnly && !m.pvfan?.dots) found.push("keine Punkte am PV-Fächer");
   if (m.cross.worst > TOLERANCE_PX) found.push(`Kreuz-Punkte ${m.cross.worst} px neben der Linie`);
   if (m.fan.worst > TOLERANCE_PX) found.push(`Fächer-Punkte ${m.fan.worst} px neben der Linie`);
   if (m.pvfan?.worst > TOLERANCE_PX)
@@ -519,6 +531,7 @@ function problems(m, lines) {
   if (m.outside.length) found.push(`außerhalb der Karte: ${[...new Set(m.outside)].join(", ")}`);
   if (m.labels?.length) found.push(`Beschriftungen: ${[...new Set(m.labels)].join(", ")}`);
   if (m.mixed?.length) found.push(`Rahmen je Eintrag: ${[...new Set(m.mixed)].join(", ")}`);
+  if (m.frames?.length) found.push(`Rahmen: ${[...new Set(m.frames)].join(", ")}`);
   if (m.radial?.length) found.push(`Radiale Linien: ${[...new Set(m.radial)].join(", ")}`);
   if (m.arc?.length) found.push(`Bogenförmige Liste: ${[...new Set(m.arc)].join(", ")}`);
   if (m.ends?.length) found.push(`Linienenden: ${[...new Set(m.ends)].join(", ")}`);

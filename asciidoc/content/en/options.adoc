@@ -26,7 +26,8 @@
 |`list.solar` |`false` |Show the PV list: one row per source above the consumers, with `square_left` on the left; a single source always
 |`list.solar_always` |`false` |Always show all PV sources, at 0 W too, whatever the list scope (with several sources)
 |`list.always_below` |`false` |Keep the lists under the drawing even when there is room beside them
-|`list.frame` |`false` |Each row of the consumer list and the rest in a rounded frame of its colour (pill); single entries with `frame: true` on the entry. See _Extra values at the consumers_
+|`list.consumer_frame` |`false` |Each row of the consumer list and the rest in a rounded frame of its colour (pill); single entries with `frame: true` on the entry. See _Extra values at the consumers_
+|`list.solar_frame` |`false` |Each PV row in a rounded frame in its source's colour (with `list.solar`)
 |`list.arc` |`false` |Arched list: all rows of a list - PV rows and consumers - stand on one arc, beside and below the drawing. The rows in the middle stay out, the others move in towards the drawing, by at most half the free room; names and values then no longer stand in line. With "Square · solar left" each side has an arc of its own
 |`list.history.consumers` |`false` |History line in each consumer row and the rest: roughly the power of the last hours, from Home Assistant's five-minute statistics. None in the energy mode, its room stays
 |`list.history.solar` |`false` |The same for the PV rows

@@ -338,8 +338,10 @@ export interface RawConfig extends LovelaceCardConfig {
     rest_label?: string;
     title?: string;
     always_below?: boolean;
-    /** A frame around each row (LZ-8). */
-    frame?: boolean;
+    /** A frame around each row of consumers and rest (LZ-8). */
+    consumer_frame?: boolean;
+    /** A frame around each PV row (LZ-8, PV-12). */
+    solar_frame?: boolean;
     /** Rows beside the drawing on an arc around their node (LZ-17). */
     arc?: boolean;
     /** A small line of each row's recent power (LZ-18). */
@@ -507,7 +509,7 @@ export interface NormalizedConsumer {
   position?: ConsumerPosition;
   hold?: NormalizedHold;
   highlight?: Highlight;
-  /** A frame around its row on its own, without `list.frame` (REQ LZ-16). */
+  /** A frame around its row on its own, without `list.consumer_frame` (REQ LZ-16). */
   frame?: boolean;
 }
 
@@ -636,8 +638,10 @@ export interface Config {
     restLabel?: string;
     title?: string;
     alwaysBelow: boolean;
-    /** A frame around each row of consumers and rest (LZ-8). */
-    frame: boolean;
+    /** A frame around each row of consumers and rest (LZ-8): `list.consumer_frame`. */
+    consumerFrame: boolean;
+    /** A frame around each PV row (LZ-8, PV-12): `list.solar_frame`. */
+    solarFrame: boolean;
     /** Rows beside the drawing on an arc around their node (LZ-17). */
     arc: boolean;
     /** The history line (LZ-18): for consumers and rest, for PV rows, where, how long. */
@@ -977,7 +981,7 @@ export interface ListEntry {
    * then 0 for sorting and the rest, but no figure may be shown for it (rule 8).
    */
   powerUnknown?: boolean;
-  /** Framed on its own (REQ LZ-16); `list.frame` frames every row. */
+  /** Framed on its own (REQ LZ-16); `list.consumer_frame` frames every row. */
   frame?: boolean;
   /** Bold and/or banded (REQ L-19). */
   highlight?: Highlight;

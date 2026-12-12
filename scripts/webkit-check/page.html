@@ -77,6 +77,16 @@ const NORADIAL = { noradial: "plain", noradialpv: "pvcross", noradialbelow: "bel
   noradialtrianglebatt: "trianglebatt", noradialright: "right", noradialleft: "left",
   noradialmany: "pvcross", noradialmanytri: "triangle" };
 const pvoneScene = rawScene in PVONE;
+// pvframe...: the frames of both lists (LZ-8, 11.12.2026) - pvframe: PV rows
+// and consumers framed beside the cross; pvframesolo: the PV rows only, the
+// consumers indented; pvframebelow: below the cross; pvframeleft: PV rows
+// framed left of a square; pvframepvonly: no consumers' list; pvframearc:
+// arched; pvframeclear: see-through (K-16); pvframescaled: scaled to 80 %;
+// pvframehistory: a history line below each row; pvframeone: one PV entity.
+const PVFRAME = { pvframe: "pvcross", pvframesolo: "pvcross", pvframebelow: "pvcross", pvframeleft: "left",
+  pvframepvonly: "pvcross", pvframearc: "pvcross", pvframeclear: "pvcross", pvframescaled: "pvcross",
+  pvframehistory: "pvcross", pvframeone: "pvcross" };
+const pvframeScene = rawScene in PVFRAME;
 // valuecol...: the value column below the drawing (L-22), in W so the figures
 // differ in width - valuecolpv: PV rows above, a history line beside the
 // power for the consumers only; valuecolpvmirror: for the PV rows only;
@@ -94,11 +104,11 @@ const HISTORY = { history: "plain", historyinline: "plain", historybelow: "plain
 const historyScene = rawScene in HISTORY;
 const arcScene = rawScene in ARC;
 const radialScene = arcScene || rawScene in RADIAL;
-let scene = arcScene ? ARC[rawScene] : HISTORY[rawScene] ?? RADIAL[rawScene] ?? PVONE[rawScene] ?? VALUECOL[rawScene] ?? NORADIAL[rawScene] ?? rawScene;
+let scene = arcScene ? ARC[rawScene] : HISTORY[rawScene] ?? RADIAL[rawScene] ?? PVONE[rawScene] ?? VALUECOL[rawScene] ?? NORADIAL[rawScene] ?? PVFRAME[rawScene] ?? rawScene;
 // scaledpv: the cross with PV rows, scaled to 80 %, without the arc - the
 // same drawing as arcscaled, to tell the arc's part apart.
 if (rawScene === "scaledpv") scene = "pvcross";
-if (scene === "scaled" || rawScene === "arcscaled" || rawScene === "scaledpv" || rawScene === "historyscaled") document.getElementById("frame").style.transform = "scale(0.8)";
+if (scene === "scaled" || rawScene === "arcscaled" || rawScene === "scaledpv" || rawScene === "historyscaled" || rawScene === "pvframescaled") document.getElementById("frame").style.transform = "scale(0.8)";
 if (["arc", "arcone", "arctall", "radial", "history", "historyinline", "historybelow", "historybar"].includes(rawScene)) document.getElementById("host").style.width = "640px";
 if (scene === "below") document.getElementById("host").style.width = "400px";
 // extras: the card as it stands on a dashboard column, with extra values (Z-1)
@@ -127,7 +137,8 @@ if (scene === "valuesbelow" || scene === "mixedbelow")
 // the card has drawn and measured, with no re-render of its own and no state
 // update after it: the fill's own change has to make the card measure (K-16).
 const clear =
-  scene === "clear" || scene === "clearring" || scene === "clearlate" || scene === "mixedclear";
+  scene === "clear" || scene === "clearring" || scene === "clearlate" || scene === "mixedclear" ||
+  rawScene === "pvframeclear";
 // right, left, triangle, trianglebatt: the other arrangements (AN-1, AN-5), with several PV
 // sources and their rows and fan (PV-7) - at 640 px, so square_left has its PV
 // rows on the left (AN-3). quick: every quick button expanded, compact, on a
@@ -166,7 +177,7 @@ const config = {
   // "right" carries a list title wider than any row: it must not widen the
   // rows' shared column (PV-7).
   // right and triangle framed (LZ-8): frames beside PV rows in other arrangements.
-  ...(LAYOUT ? { layout: LAYOUT, list: { solar: true, frame: scene === "right" || scene === "triangle", ...(scene === "right" ? { title: "Alle Verbraucher und PV-Quellen dieses Hauses" } : {}) } } : {}),
+  ...(LAYOUT ? { layout: LAYOUT, list: { solar: true, consumer_frame: scene === "right" || scene === "triangle", ...(scene === "right" ? { title: "Alle Verbraucher und PV-Quellen dieses Hauses" } : {}) } } : {}),
   ...(scene === "quick" ? { view: {
     energy_periods: ["power"], quick_style: "segment_compact",
     expanded: ["modes", "pv_scales", "scope"], remember: false,
@@ -204,7 +215,7 @@ const config = {
   } } : {}),
   ...(scene === "below" ? { list: { always_below: true } } : {}),
   ...(values
-    ? { list: { frame: !mixed, always_below: scene === "valuesbelow" || scene === "mixedbelow" } }
+    ? { list: { consumer_frame: !mixed, always_below: scene === "valuesbelow" || scene === "mixedbelow" } }
     : {}),
   ...(ringOff ? { ring: { enabled: false } } : {}),
 };
@@ -252,9 +263,22 @@ if (arcScene) {
 if (["radialmany", "radialmanytri", "noradialmany", "noradialmanytri"].includes(rawScene)) {
   config.consumers.splice(3, 0, ...["c4", "c5", "c6", "c7", "c8", "c9", "c10", "c11", "c12", "c13"].map((c, i) =>
     ({ entity: `sensor.${c}`, name: ["Herd", "Trockner", "Pumpe", "Server", "Licht", "Sauna", "Teich", "Garage", "Werkstatt", "Boiler"][i] })));
-  config.list = { ...(config.list ?? {}), frame: true, arc: true };
+  config.list = { ...(config.list ?? {}), consumer_frame: true, arc: true };
   config.min_consumer_w = 1;
   document.getElementById("host").style.width = "500px";
+}
+if (pvframeScene) {
+  config.list = {
+    ...(config.list ?? {}),
+    solar_frame: true,
+    consumer_frame: rawScene !== "pvframesolo",
+    ...(rawScene === "pvframebelow" ? { always_below: true } : {}),
+    ...(rawScene === "pvframepvonly" ? { enabled: false } : {}),
+    ...(rawScene === "pvframearc" ? { arc: true } : {}),
+    ...(rawScene === "pvframehistory" ? { history: { consumers: true, solar: true, place: "below" } } : {}),
+  };
+  if (rawScene === "pvframeone") config.entities = { ...config.entities, solar: "sensor.s" };
+  if (rawScene === "pvframebelow") document.getElementById("host").style.width = "400px";
 }
 card.setConfig(config);
 /*
@@ -293,7 +317,7 @@ const fakeWS = async (msg) => {
   return {};
 };
 card.hass = { states, locale: { language: "de", number_format: "language" }, language: "de",
-  callWS: historyScene || valuecolScene ? fakeWS : async () => ({}) };
+  callWS: historyScene || valuecolScene || rawScene === "pvframehistory" ? fakeWS : async () => ({}) };
 document.getElementById("host").appendChild(card);
 if (clear) {
   await card.updateComplete;
@@ -405,7 +429,9 @@ function labels(root) {
     [root.querySelector(".rows"), root.querySelector(".node.house"), "Verbraucher"],
     [root.querySelector(".pv-rows"), root.querySelector(".node.solar"), "PV-Zeilen"],
   ].filter(([b]) => b);
-  const tall = blocks.reduce((sum, [b]) => sum + b.getBoundingClientRect().height, 0) + 10;
+  // The margin under the PV rows; 11 px between two framed blocks (LZ-8).
+  const framedBoth = root.querySelector(".pv-rows.framed-block + .rows.framed-block") !== null;
+  const tall = blocks.reduce((sum, [b]) => sum + b.getBoundingClientRect().height, 0) + (framedBoth ? 11 : 10);
   if (cross && !root.querySelector(".body.stacked") && tall <= cross.height) {
     const boxes = blocks.map(([b]) => b.getBoundingClientRect());
     blocks.forEach(([block, node, name], i) => {
@@ -486,7 +512,7 @@ function valueColumn(root) {
 function outside(root) {
   const card = root.querySelector("ha-card").getBoundingClientRect();
   const out = [];
-  for (const el of root.querySelectorAll(".node, .row, svg.ring, g.dot, g.fan-dot")) {
+  for (const el of root.querySelectorAll(".node, .row, .frame, svg.ring, g.dot, g.fan-dot")) {
     const r = el.getBoundingClientRect();
     if (!r.width && !r.height) continue;
     if (r.left < card.left - 1 || r.top < card.top - 1 || r.right > card.right + 1 || r.bottom > card.bottom + 1) {
@@ -611,6 +637,59 @@ function mixedRows(root) {
       : Math.min(left(row, ".swatch"), ring ? ring.getBoundingClientRect().left : Infinity);
     if (Math.abs(x - want) > 1)
       found.push(`Fächerlinie ${row.querySelector(".name").textContent} ${(x - want).toFixed(1)} px`);
+  }
+  return found;
+}
+
+/**
+ * The frames of a framed list (LZ-8, LZ-16), in words, arched or not: every
+ * fan line ends at its row's frame - or, without one, at its mark - on the
+ * side towards the drawing; 8 px of air between two frame lines, across the
+ * border of PV rows and consumers too (in the card's own pixels, so a scaled
+ * card counts unscaled); neighbouring tap targets of framed rows never
+ * overlap (I-3) - rows without frame keep their own, older targets.
+ */
+function frameRows(root) {
+  if (!root.querySelector(".list.framed")) return [];
+  const found = [];
+  for (const [svgSel, rowSel] of [["svg.fan:not(.pv-fan)", ".rows .row"], ["svg.pv-fan", ".pv-rows .row"]]) {
+    const svg = root.querySelector(svgSel);
+    for (const path of svg?.querySelectorAll("path.fan-line") ?? []) {
+      const row = root.querySelector(`${rowSel}[data-key="${CSS.escape(path.dataset.key)}"]`);
+      if (!row || !row.closest(".list.framed")) continue;
+      const side = row.closest(".pv-side") ? -1 : 1;
+      const pts = pathPoints(svg, path, 1);
+      const x = pts[1].x;
+      const frame = row.querySelector(".frame:not(.plain)");
+      const ring = row.querySelector(".charge-ring");
+      const b = (frame ?? row.querySelector(".swatch") ?? row).getBoundingClientRect();
+      let want = side === 1 ? b.left : b.right;
+      if (ring) want = side === 1 ? Math.min(want, ring.getBoundingClientRect().left) : Math.max(want, ring.getBoundingClientRect().right);
+      const name = row.querySelector(".name")?.textContent ?? row.dataset.key;
+      if (Math.abs(x - want) > 1.5) found.push(`Linie ${name} endet ${(x - want).toFixed(1)} px neben ${frame ? "ihrem Rahmen" : "ihrer Marke"}`);
+    }
+  }
+  const scale = scaleOf(root);
+  for (const list of root.querySelectorAll(".list.framed")) {
+    const frames = [...list.querySelectorAll(".frame:not(.plain)")]
+      .map((f) => f.getBoundingClientRect())
+      .filter((r) => r.height > 0)
+      .sort((a, b) => a.top - b.top);
+    for (let i = 1; i < frames.length; i++) {
+      const a = frames[i - 1], b = frames[i];
+      if (a.right <= b.left || b.right <= a.left) continue;
+      const gap = (b.top - a.bottom) / scale;
+      if (gap < 7.5) found.push(`Rahmen ${gap.toFixed(1)} px auseinander`);
+    }
+    const hits = [...list.querySelectorAll(".framed-block .row-hit")]
+      .map((h) => h.getBoundingClientRect())
+      .filter((r) => r.height > 0)
+      .sort((a, b) => a.top - b.top);
+    for (let i = 1; i < hits.length; i++) {
+      const a = hits[i - 1], b = hits[i];
+      if (a.right <= b.left || b.right <= a.left) continue;
+      if ((a.bottom - b.top) / scale > 0.5) found.push(`Klickflächen überlappen ${(a.bottom - b.top).toFixed(1)} px`);
+    }
   }
   return found;
 }
@@ -917,6 +996,7 @@ window.check = () => {
     labels: labels(root),
     lines: lineWidths(root),
     mixed: mixedRows(root),
+    frames: frameRows(root),
     radial: radialLines(root),
     arc: arcRows(root),
     ends: lineEnds(root),

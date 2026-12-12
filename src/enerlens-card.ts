@@ -2160,8 +2160,10 @@ class EnerLensCard extends LitElement {
       drawing,
       pv: block(pv, solar),
       consumers: block(rows, house),
-      // The margin under the PV rows (styles.ts): they part no closer.
-      gap: 10,
+      // The margin under the PV rows (styles.ts): they part no closer. Two
+      // framed blocks keep 8 px between their frames, as two rows do (LZ-8).
+      gap:
+        pv.classList.contains("framed-block") && rows?.classList.contains("framed-block") ? 11 : 10,
     });
     set(pv, moves.pv);
     set(rows, moves.consumers);

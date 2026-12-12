@@ -134,16 +134,18 @@ Editor bleibt dafür einfach die Entität leer.
 Im Editor stehen sie beim Verbraucher unter _Zusatzwerte_: _Zusatzwert
 hinzufügen_, dann Entität, Vorsatz und Stellen; ziehen ändert die Reihenfolge.
 
-*Rahmen:* Mit `list.frame: true` (im Editor unter _Darstellung_ _Rahmen um Listen-Einträge_) steht jede Zeile – auch der Rest – in einem abgerundeten Rahmen
+*Rahmen:* Mit `list.consumer_frame: true` (im Editor unter _Darstellung_ _Rahmen um Verbraucher-Einträge_) steht jede Zeile – auch der Rest – in einem abgerundeten Rahmen
 ihrer Farbe, wie eine Pille. Das passt besonders zu wenigen Verbrauchern mit
 mehreren Werten. Die Fächerlinie endet am Rahmen; ein Farbband (_Hervorheben_)
-tönt die Fläche darin.
+tönt die Fläche darin. Die PV-Zeilen haben einen eigenen Schalter:
+`list.solar_frame: true` (_Rahmen um PV-Zeilen_, direkt unter dem Schalter für die Verbraucher)
+rahmt jede PV-Zeile in der Farbe ihrer Quelle. Jede Liste wird für sich gerahmt.
 
 Einzelne Einträge bekommen ihren Rahmen mit `frame: true` am Verbraucher oder am
 Rest (im Editor unter _Darstellung_ des Eintrags: _Rahmen um diesen Eintrag_) –
-etwa ein angepinnter, hervorgehobener Verbraucher. Ist `list.frame` an, haben ohnehin
-alle einen Rahmen, und der Schalter am Eintrag ist ausgegraut. Die übrigen Zeilen
-rücken so ein, dass Marken, Namen und Werte untereinander stehen; ein Farbband an
+etwa ein angepinnter, hervorgehobener Verbraucher. Ist `list.consumer_frame` an, haben ohnehin
+alle einen Rahmen, und der Schalter am Eintrag ist ausgegraut. Die übrigen Zeilen –
+auch PV-Zeilen ohne Rahmen – rücken so ein, dass Marken, Namen und Werte untereinander stehen; ein Farbband an
 einer Zeile ohne Rahmen hat dieselbe Form, nur ohne Linie.
 
 Die Zeilen können auch auf einem Bogen stehen (`list.arc`). Die Linien kommen

@@ -265,7 +265,7 @@ test("GT-4: an extra value added, then removed - placeholder first, the others u
 });
 
 test("GT-4: an entry's frame switch rests while every row is framed, at once (LZ-16)", async () => {
-  await mountEditor(page, { ...RICH, list: { ...RICH.list, frame: true } });
+  await mountEditor(page, { ...RICH, list: { ...RICH.list, consumer_frame: true } });
   // The first consumer's frame switch: its disabled state and what it shows.
   const entrySwitch = () =>
     page.evaluate(() => {
@@ -302,10 +302,12 @@ test("GT-4: an entry's frame switch rests while every row is framed, at once (LZ
       (list as { name?: string; schema?: unknown[] }[]).flatMap((f) =>
         f.schema ? flat(f.schema) : [f],
       );
-    const global = w.__forms().find((f) => flat(f.schema).some((x) => x.name === "list_frame"));
+    const global = w
+      .__forms()
+      .find((f) => flat(f.schema).some((x) => x.name === "list_consumer_frame"));
     global?.dispatchEvent(
       new CustomEvent("value-changed", {
-        detail: { value: { ...global.data, list_frame: false } },
+        detail: { value: { ...global.data, list_consumer_frame: false } },
         bubbles: true,
         composed: true,
       }),

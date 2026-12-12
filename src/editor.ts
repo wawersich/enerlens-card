@@ -301,7 +301,7 @@ function consumerSchema(
   hass: HomeAssistant,
   entry: Record<string, unknown>,
   rest = false,
-  /** `list.frame` is on: every row has its frame, the entry's switch rests (LZ-16). */
+  /** `list.consumer_frame` is on: every row has its frame, the entry's switch rests (LZ-16). */
   allFramed = false,
 ) {
   const t = (key: string) => localize(`editor.${key}`, hass);
@@ -714,7 +714,8 @@ interface FlatConfig {
   appearance?: string;
   list_enabled?: boolean;
   list_always_below?: boolean;
-  list_frame?: boolean;
+  list_consumer_frame?: boolean;
+  list_solar_frame?: boolean;
   list_arc?: boolean;
   /** The history line (LZ-18); the hours as the select hands them, text. */
   list_history_consumers?: boolean;
@@ -1030,7 +1031,8 @@ function toFlat(config: RawConfig): FlatConfig {
     appearance: config.appearance,
     list_enabled: config.list?.enabled,
     list_always_below: config.list?.always_below,
-    list_frame: config.list?.frame === true,
+    list_consumer_frame: config.list?.consumer_frame === true,
+    list_solar_frame: config.list?.solar_frame === true,
     list_arc: config.list?.arc === true,
     list_history_consumers: config.list?.history?.consumers === true,
     list_history_solar: config.list?.history?.solar === true,
@@ -1583,7 +1585,8 @@ function fromFlat(flat: FlatConfig, previous: RawConfig): RawConfig {
             "enabled",
             "rest_label",
             "always_below",
-            "frame",
+            "consumer_frame",
+            "solar_frame",
             "arc",
             "history",
             "scope",
@@ -1598,7 +1601,8 @@ function fromFlat(flat: FlatConfig, previous: RawConfig): RawConfig {
           rest_label: flat.rest_label,
           always_below: flat.list_always_below,
           // Only an on is written (LZ-8).
-          frame: flat.list_frame === true ? true : undefined,
+          consumer_frame: flat.list_consumer_frame === true ? true : undefined,
+          solar_frame: flat.list_solar_frame === true ? true : undefined,
           // Only an on is written (LZ-17).
           arc: flat.list_arc === true ? true : undefined,
           history: historyBlock(flat, raw.list),
@@ -2214,7 +2218,13 @@ function schema(hass: HomeAssistant, flat: FlatRecord) {
           ? [{ name: "list_solar_always", selector: { boolean: {} } }]
           : []),
         { name: "list_always_below", selector: { boolean: {} } },
-        { name: "list_frame", selector: { boolean: {} } },
+        // The two frames right below each other, each with its list only (LZ-8).
+        ...(flat.list_enabled !== false
+          ? [{ name: "list_consumer_frame", selector: { boolean: {} } }]
+          : []),
+        ...(pvRows && flat.list_solar === true
+          ? [{ name: "list_solar_frame", selector: { boolean: {} } }]
+          : []),
         { name: "list_arc", selector: { boolean: {} } },
         // The history line (LZ-18): the consumers' switch with their list, the
         // PV rows' with theirs; place and hours once a line is on.
@@ -4378,7 +4388,7 @@ class EnerLensCardEditor extends LitElement {
       this.hass as HomeAssistant,
       view,
       rest,
-      (this._flat as FlatRecord | undefined)?.list_frame === true,
+      (this._flat as FlatRecord | undefined)?.list_consumer_frame === true,
     );
     const form = (schema: unknown[]) => html`<ha-form
       .hass=${this.hass}

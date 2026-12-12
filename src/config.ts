@@ -1508,7 +1508,8 @@ const BLOCK_KEYS: Readonly<Record<string, ReadonlySet<string>>> = {
     "title",
     "rest_label",
     "always_below",
-    "frame",
+    "consumer_frame",
+    "solar_frame",
     "arc",
     "history",
     "scope",
@@ -1792,7 +1793,9 @@ function readConfig(raw: RawConfig, hass?: HomeAssistant): Config {
       ),
       title: readString(rawList.title, "list.title", hass),
       alwaysBelow: readBoolean(rawList.always_below, "list.always_below", false, hass),
-      frame: readBoolean(rawList.frame, "list.frame", false, hass),
+      // `list.frame` was never released: renamed, not read (LZ-8, 11.12.2026).
+      consumerFrame: readBoolean(rawList.consumer_frame, "list.consumer_frame", false, hass),
+      solarFrame: readBoolean(rawList.solar_frame, "list.solar_frame", false, hass),
       arc: readBoolean(rawList.arc, "list.arc", false, hass),
       history: readHistory(rawList.history, hass),
       // Off by default: existing boards must not change on their own (PV-7).

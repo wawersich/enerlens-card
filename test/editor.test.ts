@@ -355,10 +355,65 @@ describe("editor - colours, icons and thresholds", () => {
       entities: { solar: "sensor.solar", grid: "sensor.grid" },
       list: { enabled: true },
     });
-    const on = await change(el, { list_frame: true });
-    expect(on.list).toEqual({ enabled: true, frame: true });
-    const off = await change(el, { list_frame: false });
+    const on = await change(el, { list_consumer_frame: true });
+    expect(on.list).toEqual({ enabled: true, consumer_frame: true });
+    const off = await change(el, { list_consumer_frame: false });
     expect(off.list).toEqual({ enabled: true });
+  });
+
+  it("offers the consumer frame only with the consumer list shown (LZ-8)", async () => {
+    const shown = await mount({
+      type: "custom:enerlens-card",
+      entities: { solar: "sensor.solar", grid: "sensor.grid" },
+      list: { enabled: true },
+    });
+    expect(findField(shown, "list_consumer_frame")).toBeDefined();
+    expect(findField(shown, "list_frame")).toBeUndefined();
+    const hidden = await mount({
+      type: "custom:enerlens-card",
+      entities: { solar: "sensor.solar", grid: "sensor.grid" },
+      list: { enabled: false, solar: true },
+    });
+    expect(findField(hidden, "list_consumer_frame")).toBeUndefined();
+  });
+
+  it("offers the PV frame only with the PV list on, right below the consumer frame (LZ-8)", async () => {
+    const without = await mount({
+      type: "custom:enerlens-card",
+      entities: { solar: ["sensor.pv1", "sensor.pv2"], grid: "sensor.grid" },
+    } as RawConfig);
+    expect(findField(without, "list_solar_frame")).toBeUndefined();
+    for (const solar of ["sensor.solar", ["sensor.pv1", "sensor.pv2"]]) {
+      const el = await mount({
+        type: "custom:enerlens-card",
+        entities: { solar, grid: "sensor.grid" },
+        list: { solar: true },
+      } as RawConfig);
+      expect(findField(el, "list_solar_frame")?.selector).toEqual({ boolean: {} });
+      const names: string[] = [];
+      const walk = (fields: Field[]) => {
+        for (const f of fields) {
+          if (f.name && !f.schema) names.push(f.name);
+          if (f.schema) walk(f.schema);
+        }
+      };
+      for (const each of forms(el)) walk(each.schema ?? []);
+      expect(names.indexOf("list_solar_frame")).toBe(names.indexOf("list_consumer_frame") + 1);
+    }
+  });
+
+  it("writes the PV frame only when on, reads it back and takes it out again (LZ-8)", async () => {
+    const el = await mount({
+      type: "custom:enerlens-card",
+      entities: { solar: ["sensor.pv1", "sensor.pv2"], grid: "sensor.grid" },
+      list: { solar: true },
+    } as RawConfig);
+    const on = await change(el, { list_solar_frame: true });
+    expect(on.list).toEqual({ solar: true, solar_frame: true });
+    const reopened = await mount(on);
+    expect(form(reopened).data?.list_solar_frame).toBe(true);
+    const off = await change(reopened, { list_solar_frame: false });
+    expect(off.list).toEqual({ solar: true });
   });
 
   it("writes the arc switch only when on, and reads it back (LZ-17)", async () => {
@@ -551,7 +606,7 @@ describe("editor - colours, icons and thresholds", () => {
     for (const each of forms(el)) walk(each.schema ?? []);
     expect(findField(el, "list_arc")).toBeDefined();
     expect(names).toContain("list_arc");
-    expect(names.indexOf("list_arc")).toBe(names.indexOf("list_frame") + 1);
+    expect(names.indexOf("list_arc")).toBe(names.indexOf("list_consumer_frame") + 1);
     const de = (await import("../src/translations/de.json")).default as unknown as Record<
       string,
       Record<string, string>

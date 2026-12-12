@@ -234,14 +234,15 @@ function valueLabels(values: ExtraValue[], hass: HomeAssistant, energy: boolean)
 }
 
 /**
- * The list stands framed - every row with the frame's indent, height and
- * gaps - when the card frames all rows or any consumer or the rest asks for
- * its own frame (LZ-8, LZ-16). Decided by the configuration, not by the rows
- * on screen, so the list does not jump as a framed row comes and goes.
+ * The consumer block stands framed - every row with the frame's indent,
+ * height and gaps - when `list.consumer_frame` frames all rows or any
+ * consumer or the rest asks for its own frame (LZ-8, LZ-16). Decided by the
+ * configuration, not by the rows on screen, so the list does not jump as a
+ * framed row comes and goes.
  */
-export function listFramed(config: Config): boolean {
+export function consumersFramed(config: Config): boolean {
   return (
-    config.list.frame ||
+    config.list.consumerFrame ||
     config.consumers.some((c) => c.frame === true) ||
     config.rest?.frame === true
   );
@@ -276,6 +277,11 @@ export function renderList(
   const consumers = config.list.enabled;
   if (!consumers && (solarRows.length === 0 || solarApart)) return nothing;
   const count = pitchCount(breakdown, config, solarRows);
+  // Each block framed on its own switch (LZ-8, 11.12.2026); the list takes
+  // the framed alignment once either is - an unframed block in it is only
+  // indented. By the configuration, so nothing jumps as PV rows come and go.
+  const consumerFrames = consumers && consumersFramed(config);
+  const solarFrames = !solarApart && config.list.solar && config.list.solarFrame;
   // Stacked, the value column holds power and right values flush right (LZ-2):
   // decided by the configuration, so it does not jump as rows come and go.
   const withValues =
@@ -287,13 +293,13 @@ export function renderList(
   return html`
     <div
       class="list ${stacked ? "stacked" : ""} ${withValues ? "has-values" : ""} ${
-        consumers && listFramed(config) ? "framed" : ""
+        consumerFrames || solarFrames ? "framed" : ""
       }"
       style="--el-row-h:${rowHeight(count)}px"
     >
       ${config.list.title ? html`<p class="list-title">${config.list.title}</p>` : nothing}
       ${solarRows.length > 0 && !solarApart ? renderSolarRows(solarRows, config, hass, onEntry, stacked, history) : nothing}
-      ${consumers ? renderConsumers(breakdown, config, hass, onEntry, stacked, history) : nothing}
+      ${consumers ? renderConsumers(breakdown, config, hass, onEntry, stacked, consumerFrames, history) : nothing}
     </div>
   `;
 }
@@ -312,7 +318,7 @@ export function renderSolarSide(
 ): TemplateResult | typeof nothing {
   if (solarRows.length === 0) return nothing;
   return html`
-    <div class="list pv-side" style="--el-row-h:${rowHeight(pitchCount(breakdown, config, solarRows))}px">
+    <div class="list pv-side ${config.list.solarFrame ? "framed" : ""}" style="--el-row-h:${rowHeight(pitchCount(breakdown, config, solarRows))}px">
       ${renderSolarRows(solarRows, config, hass, onEntry, false, history)}
     </div>
   `;
@@ -331,7 +337,7 @@ function renderSolarRows(
   stacked: boolean,
   history?: HistoryRender,
 ): TemplateResult {
-  return html`<div class="pv-rows">
+  return html`<div class=${config.list.solarFrame ? "pv-rows framed-block" : "pv-rows"}>
     ${stacked ? origin(config, "solar") : nothing}
     ${repeat(
       solarRows,
@@ -347,10 +353,11 @@ function renderConsumers(
   hass: HomeAssistant,
   onEntry: (entity: string, ev: Event, detail?: DetailNode) => void,
   stacked: boolean,
+  framed: boolean,
   history?: HistoryRender,
 ): TemplateResult {
   return html`
-      <div class="rows">
+      <div class=${framed ? "rows framed-block" : "rows"}>
         ${stacked ? origin(config) : nothing}
         ${repeat(
           breakdown.entries,
@@ -410,12 +417,12 @@ function renderRow(
   const open = (ev: Event) => onEntry(entry.entity ?? "", ev, detail);
   // A row without entity and window takes no tap, its values neither (LZ-7).
   const tappable = Boolean(entry.entity || detail);
-  // The frame of a consumer or the rest (LZ-8, LZ-16); the PV rows come with
-  // their part.
-  const framed = !solar && (config.list.frame || entry.frame === true);
-  // In a framed list a banded row without frame keeps the frame's shape,
+  // The frame of a PV row, of a consumer or the rest: each list on its own
+  // switch, a consumer or the rest on its own as well (LZ-8, LZ-16).
+  const framed = solar ? config.list.solarFrame : config.list.consumerFrame || entry.frame === true;
+  // In a framed block a banded row without frame keeps the frame's shape,
   // tinted, without its line - the plain band is off there (LZ-16).
-  const plain = !solar && !framed && entry.highlight?.band === true && listFramed(config);
+  const plain = !solar && !framed && entry.highlight?.band === true && consumersFramed(config);
   const titles = (Object.entries(shown) as [IndicatorSlot, IndicatorReading][]).map(([slot, ind]) =>
     indicatorTitle(ind, slot, hass, energy),
   );

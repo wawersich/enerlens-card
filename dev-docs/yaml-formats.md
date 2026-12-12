@@ -492,12 +492,17 @@ and is ignored. Nested blocks are not checked for unknown keys.
   spelling keeps rendering as before. 1.5.2 skips `values` silently and its
   editor drops an `indicators` block that holds only values (accepted,
   Markus 08.11.2026).
-- `list.frame` (`true | false`, default `false`): **ADDED.** (REQ LZ-8.) A
-  frame around each consumer row and the rest. 1.5.2 warns about it as an
+- `list.consumer_frame` (`true | false`, default `false`): **ADDED.** (REQ
+  LZ-8.) A frame around each consumer row and the rest. 1.5.2 warns about it
+  as an unknown key, no error card. (Named `list.frame` on `dev` until
+  11.12.2026, never released; that spelling is not read.)
+- `list.solar_frame` (`true | false`, default `false`): **ADDED.** (REQ LZ-8,
+  PV-12.) A frame around each PV row, in its source's colour; needs
+  `list.solar`. Anything but a boolean is an error. 1.5.2 warns about it as an
   unknown key, no error card.
 - `consumers[].frame` and `frame` on the `type: rest` entry (`true | false`,
   default `false`): **ADDED.** (REQ LZ-16.) A frame around that row alone;
-  `list.frame: true` frames every row regardless. Anything but a boolean is
+  `list.consumer_frame: true` frames every row regardless. Anything but a boolean is
   an error, as for every switch. 1.5.2 ignores the key silently (it checks no
   unknown keys on list entries).
 - `flow.radial` (`true | false`, default `true`): **ADDED.** (REQ L-16.)

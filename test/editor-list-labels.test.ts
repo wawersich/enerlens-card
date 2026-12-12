@@ -95,6 +95,18 @@ describe("the list switches (REQ L-14)", () => {
     expect(en._label({ name: "list_solar_always" })).toBe("Always show all PV sources");
   });
 
+  it("names both frame switches after their list (LZ-8)", async () => {
+    const de = await mount(BOTH);
+    expect(de._label({ name: "list_consumer_frame" })).toBe("Rahmen um Verbraucher-Einträge");
+    expect(de._label({ name: "list_solar_frame" })).toBe("Rahmen um PV-Zeilen");
+    expect(de._helper({ name: "list_solar_frame" })).toContain("Standard: aus");
+    expect(de._helper({ name: "list_solar_frame" })).not.toMatch(/\b(du|dein|Sie)\b/);
+    const en = await mount(BOTH, "en");
+    expect(en._label({ name: "list_consumer_frame" })).toBe("Frame around consumer entries");
+    expect(en._label({ name: "list_solar_frame" })).toBe("Frame around PV rows");
+    expect(en._helper({ name: "list_solar_frame" })).toContain("Default: off");
+  });
+
   it("the same in English", async () => {
     const one = await mount({ consumers: CONSUMERS }, "en");
     expect(one._label({ name: "list_enabled" })).toBe("Show consumer list");
