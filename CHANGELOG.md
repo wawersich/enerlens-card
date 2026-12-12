@@ -86,6 +86,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   that repeats the one before, and a value rounded to zero shows no minus.
 - **Homepage: the header no longer jumps** when a page loads; the search box
   has its room from the start.
+- **Editor preview keeps what was tapped.** A period, average, list scope or
+  PV scale tapped on the preview went back to the start view with the next
+  change in the editor, because Home Assistant builds the preview card anew
+  each time. The new card now takes over the old one's view and its energy
+  figures; opening the editor still starts in kW. The history lines are no
+  longer fetched again on every change either.
 - **Editor: groups stay open.** Choosing *Several sources* for the PV folded
   every group of the editor; now every group stays as it was, and *PV
   sources* opens, since that is where the next step is. A note that appears

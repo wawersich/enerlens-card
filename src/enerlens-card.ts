@@ -99,6 +99,7 @@ import {
   type Breakdown,
   type Config,
   ConfigError,
+  type EnergyChoice,
   type EnergyPeriod,
   type Flows,
   type GridStatusSpec,
@@ -126,6 +127,48 @@ const DETAIL_RANGE_KEY = "detail-range";
 const ENERGY_REFRESH_MS = 5 * 60_000;
 /** After a failed request, the next one comes this much sooner. */
 const ENERGY_RETRY_MS = 30_000;
+/**
+ * The editor preview's look, handed from one preview card to the next (REQ
+ * EM-14, 12.12.2026): Home Assistant builds a new preview card on every
+ * change in the editor, and what was tapped on the old one - and the energy
+ * figures it fetched - would be gone. Per memory id - which the editor
+ * gives every card it opens (V-12); without one two cards could not be told
+ * apart - in the page's memory only, never in the browser's storage and never
+ * the dashboard's choice.
+ */
+interface PreviewLook {
+  at: number;
+  /** The start values the look was tapped against: a changed one wins (QB-4). */
+  defaultMode: ViewMode;
+  defaultScope: string;
+  defaultPvScale: PvScale;
+  defaultEnergy: EnergyChoice;
+  mode: ViewMode;
+  showAll: boolean;
+  pvScale: PvScale;
+  energyPeriod: EnergyPeriod | null;
+  energyChosen: boolean;
+  energyPending: EnergyPeriod | null | undefined;
+  energyStale: boolean;
+  energyKey: string;
+  energyViews: Map<EnergyPeriod, EnergyView>;
+  energyAsked: Map<EnergyPeriod, { at: number; start: number; open: boolean }>;
+  statsKey: string;
+  statsOk: boolean | undefined;
+  statsRemembered: boolean;
+  statsRetryAt: number;
+  lines: HistoryLines;
+  buffer: AveragingBuffer | undefined;
+  avgLongMinutes: number;
+}
+const PREVIEW_LOOKS = new Map<string, PreviewLook>();
+/** A rebuild puts the new card in place of the old at once; a dialog opened
+ *  anew comes later and starts in kW (EM-14). */
+const PREVIEW_HANDOVER_MS = 1_000;
+/** Typing an option that splits the figures anew (flow.min_w ...): asked for
+ *  once the input has rested this long, not on every keystroke (EM-14). */
+const PREVIEW_REST_MS = 2_000;
+
 /** The fan stops following the rows after this long, should a glide never end. */
 const FAN_FOLLOW_MAX_MS = GLIDE_MS + 400;
 
@@ -194,6 +237,13 @@ function composedChain(node: Node): Node[] {
     at = at.parentNode ?? (at instanceof ShadowRoot ? at.host : null);
   }
   return chain;
+}
+
+/** The card stands in Home Assistant's card editor dialog (EM-14). */
+function inCardEditor(card: Node): boolean {
+  return composedChain(card).some(
+    (n) => n instanceof Element && n.localName === "hui-dialog-edit-card",
+  );
 }
 
 /** Page order across shadow roots - where a dashboard puts each card. */
@@ -323,7 +373,8 @@ class EnerLensCard extends LitElement {
   /** The card's width when the arc was last measured from scratch. */
   private _arcWidth?: number;
   /** The history lines' data (LZ-18), fetched while a switch is on. */
-  private readonly _lines = new HistoryLines();
+  // Not readonly: a preview card takes over the old one's lines (EM-14).
+  private _lines = new HistoryLines();
   private _linesTimer?: ReturnType<typeof setInterval>;
   /** Shapes drawn from the data at hand, by row; anew when data or step change. */
   private readonly _lineShapes = new Map<string, ReturnType<HistoryRender["shape"]>>();
@@ -391,6 +442,12 @@ class EnerLensCard extends LitElement {
   private _statsRemembered = false;
   /** After a failed check: when to ask again (QB-8). */
   private _statsRetryAt = 0;
+  /** The card stands in Home Assistant's card editor (EM-14), read while connected. */
+  private _inEditor = false;
+  /** Figures handed over for other options: shown until the typing rests (EM-14). */
+  private _energyStale = false;
+  private _energyRestUntil = 0;
+  private _energyRestTimer?: ReturnType<typeof setTimeout>;
 
   /**
    * The period the card draws: none for the example (E-5), and none in the
@@ -441,6 +498,117 @@ class EnerLensCard extends LitElement {
 
   /** Set until the first render has read what was remembered (V-12). */
   private _rememberPending = false;
+
+  /** Where the preview's look is handed over: one slot per memory id (EM-14). */
+  private _lookKey(): string | undefined {
+    return this._config?.memoryId;
+  }
+
+  /** A preview card leaving: its look for the one that replaces it (EM-14). */
+  private _leavePreviewLook(): void {
+    const config = this._config;
+    const key = this._lookKey();
+    // Only from the card editor, and only a card that has drawn: a card moved
+    // on a dashboard being edited leaves nothing for the editor to find.
+    if (!config || !key || !isPreview(this) || !this._inEditor || this._rememberPending) return;
+    const asked = new Map([...this._energyAsked].filter(([, a]) => !a.open));
+    PREVIEW_LOOKS.set(key, {
+      at: Date.now(),
+      defaultMode: config.view.defaultMode,
+      defaultScope: config.list.defaultScope,
+      defaultPvScale: config.view.defaultPvScale,
+      defaultEnergy: config.view.defaultEnergy,
+      mode: this._mode,
+      showAll: this._showAll,
+      pvScale: this._pvScale,
+      energyPeriod: this._energyPeriod,
+      energyChosen: this._energyChosen,
+      energyPending: this._energyPending,
+      energyStale: this._energyStale,
+      energyKey: this._energyKey,
+      energyViews: new Map(this._energyViews),
+      energyAsked: asked,
+      statsKey: this._statsKey,
+      statsOk: this._statsOk,
+      statsRemembered: this._statsRemembered,
+      statsRetryAt: this._statsRetryAt,
+      lines: this._lines,
+      buffer: this._buffer,
+      avgLongMinutes: config.view.avgLongMinutes,
+    });
+  }
+
+  /**
+   * A new preview card takes the look of the one it replaces, if that left
+   * just now (EM-14): every button whose start value stayed and whose value
+   * is still offered, the energy figures for the same entities, the history
+   * lines and the averages. True when it did - then nothing is read from the
+   * dashboard's memory.
+   */
+  private _takePreviewLook(): boolean {
+    const config = this._config;
+    this._inEditor = inCardEditor(this);
+    if (!config || !isPreview(this) || !this._inEditor) return false;
+    const key = this._lookKey();
+    const look = key ? PREVIEW_LOOKS.get(key) : undefined;
+    if (!key || !look) return false;
+    PREVIEW_LOOKS.delete(key);
+    if (Date.now() - look.at > PREVIEW_HANDOVER_MS) return false;
+    const view = config.view;
+    if (look.defaultMode === view.defaultMode && view.modes.includes(look.mode)) {
+      this._mode = look.mode;
+    }
+    const scope = look.showAll ? "full" : "filtered";
+    if (look.defaultScope === config.list.defaultScope && config.list.scope.includes(scope)) {
+      this._showAll = look.showAll;
+    }
+    if (look.defaultPvScale === view.defaultPvScale && view.pvScales.includes(look.pvScale)) {
+      this._pvScale = look.pvScale;
+    }
+    this._lines = look.lines;
+    if (look.buffer && look.avgLongMinutes === view.avgLongMinutes) this._buffer = look.buffer;
+    // The statistics answer for the same sensors holds. A handover is no
+    // opening: a later answer never brings in a remembered period.
+    this._statsRemembered = true;
+    if (look.statsKey === mainEntities(config).join(",") && look.statsOk !== undefined) {
+      this._statsKey = look.statsKey;
+      this._statsOk = look.statsOk;
+      this._statsRetryAt = look.statsRetryAt;
+    }
+    const offer = this._energyOffer(config);
+    const period =
+      look.defaultEnergy === view.defaultEnergy && offer.includes(look.energyPeriod)
+        ? look.energyPeriod
+        : undefined;
+    // Shown only as tapped: power after a tap back keeps nothing to show (EM-14).
+    if (period) {
+      this._energyPeriod = period;
+      this._energyChosen = look.energyChosen;
+    }
+    if (look.energyKey === this._energyKey && !look.energyStale) {
+      // The same entities and splitting: the same figures (EM-4).
+      this._energyViews = new Map(look.energyViews);
+      this._energyAsked = new Map(look.energyAsked);
+      // A tapped period still on its way when the old card left: asked anew.
+      if (period !== undefined && look.energyPending && offer.includes(look.energyPending)) {
+        this._energyPending = look.energyPending;
+        this._ensureEnergy(look.energyPending, true);
+      }
+    } else if (period) {
+      // Typed anew: the figures shown stay up until the input rests, then
+      // the period is asked for once (EM-14, EM-16) - not on every keystroke.
+      const shown = look.energyViews.get(period);
+      if (shown) this._energyViews.set(period, shown);
+      this._energyStale = true;
+      this._energyRestUntil = Date.now() + PREVIEW_REST_MS;
+      this._energyRestTimer = setTimeout(() => {
+        this._energyRestTimer = undefined;
+        if (this.isConnected && this._period) this._ensureEnergy(this._period, true);
+      }, PREVIEW_REST_MS);
+    }
+    if (this._hass) this._tickModel = this._modelForMode(this._hass, config);
+    return true;
+  }
 
   /** The remembered value of each button that switches, on opening (QB-4). */
   private _applyRemembered(): void {
@@ -686,6 +854,8 @@ class EnerLensCard extends LitElement {
     if (!period || !hass || !config) return;
     const now = Date.now();
     const start = periodKey(period, periodStart(period, now, timeZoneOf(hass), firstWeekday(hass)));
+    // Figures handed over in the editor wait for the typing to rest (EM-14).
+    if (!tapped && now < this._energyRestUntil) return;
     const asked = this._energyAsked.get(period);
     // A tap asks again after a failed try at once - only not twice at a time.
     if (asked?.open) return;
@@ -699,6 +869,7 @@ class EnerLensCard extends LitElement {
         // A configuration with other entities came meanwhile: its own fetch follows.
         if (key !== this._energyKey) return;
         this._energyViews.set(period, view);
+        this._energyStale = false;
         if (this._energyPending === period) {
           this._energyPending = undefined;
           this._showEnergy(period);
@@ -1425,6 +1596,8 @@ class EnerLensCard extends LitElement {
 
   connectedCallback(): void {
     super.connectedCallback();
+    // Read here: on leaving, the way up to the dialog is gone already (EM-14).
+    this._inEditor = inCardEditor(this);
     // The history lines look for news every half minute; a fetch only when due (LZ-18).
     this._linesTimer ??= setInterval(() => this._ensureLines(), 30_000);
     LIVE.add(this);
@@ -2645,7 +2818,7 @@ class EnerLensCard extends LitElement {
   protected willUpdate(): void {
     if (this._rememberPending && this.isConnected) {
       this._rememberPending = false;
-      this._applyRemembered();
+      if (!this._takePreviewLook()) this._applyRemembered();
     }
     // Measured against .body, not .rows: beside the cross the list is centred
     // vertically, so a changed row count shifts the whole block - a movement
@@ -2743,6 +2916,9 @@ class EnerLensCard extends LitElement {
 
   disconnectedCallback(): void {
     super.disconnectedCallback();
+    this._leavePreviewLook();
+    if (this._energyRestTimer !== undefined) clearTimeout(this._energyRestTimer);
+    this._energyRestTimer = undefined;
     if (this._linesTimer !== undefined) clearInterval(this._linesTimer);
     this._linesTimer = undefined;
     // A detail window of this card closes with it (DF-2) - unless the card
