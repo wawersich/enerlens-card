@@ -10,6 +10,7 @@ import { fetchHistory } from "./averaging";
 import { arrowColor, swatchHex } from "./colors";
 import { DETAIL_NAME } from "./const";
 import {
+  type EarlySeries,
   type EnergyBar,
   type EnergyRole,
   bucketStart,
@@ -561,13 +562,34 @@ async function socData(
   from: number,
   now: number,
   /** Hours, or days beside daily bars: hourly extremes over a month read as hairlines. */
-  step: "hour" | "day" = "hour",
+  step: "hour" | "day" | "month" = "hour",
 ): Promise<SocData> {
+  // A year: no line and no history, one band per month from the long-term
+  // statistics (DF-5, Markus 10.12.2026: variant 2).
+  if (step === "month") {
+    const stats = (await hass.callWS({
+      type: "recorder/statistics_during_period",
+      start_time: new Date(from).toISOString(),
+      end_time: new Date(now).toISOString(),
+      statistic_ids: [entity],
+      period: "month",
+      types: ["min", "max"],
+    })) as Record<string, { start: number; min: number | null; max: number | null }[]>;
+    const band = (stats?.[entity] ?? [])
+      .filter((r) => r.min !== null && r.max !== null)
+      .map((r) => ({ start: r.start, min: r.min as number, max: r.max as number }));
+    // Each value spans to the next one: the running month needs an end of its own.
+    const last = band.at(-1);
+    if (last && now > last.start) band.push({ ...last, start: now });
+    return { line: [], band, last: undefined, step: 24 * HOUR };
+  }
+  // A past period ends before now: the history of the period itself (EM-17).
   const history = await fetchHistory(
     hass,
     [entity],
     Math.ceil((now - from) / 60_000),
     HISTORY_TIMEOUT_MS,
+    now,
   );
   const samples = history[entity] ?? [];
   const spacing = step === "day" ? HOUR : FIVE_MINUTES;
@@ -815,6 +837,53 @@ async function fiveMinutes(
  * The mean of a figure the card adds up over a period, as the node takes it:
  * each sensor turned, a quiet one 0, a missing other one no figure (PV-3).
  */
+/**
+ * A side's own values before the card's start (DF-3): a main sensor's - a
+ * signed one's balance - a PV source's or a consumer's; none for the house
+ * and the rest, which begin with the card.
+ */
+function earlyOf(side: Series, layout: Plan["layout"], view?: EnergyView): EarlySeries | undefined {
+  const early = view?.detail?.early;
+  if (!early) return undefined;
+  if (side.roles) {
+    const [plus, less] = side.roles;
+    const a = early.roles[plus];
+    const b = less ? early.roles[less] : undefined;
+    if (!a && !b) return undefined;
+    const bars = new Map<number, EnergyBar>((a?.bars ?? []).map((x) => [x.start, { ...x }]));
+    for (const bar of b?.bars ?? []) {
+      const was = bars.get(bar.start);
+      bars.set(bar.start, {
+        start: bar.start,
+        wh: (was?.wh ?? 0) - bar.wh,
+        filledShare: Math.max(was?.filledShare ?? 0, bar.filledShare),
+      });
+    }
+    const starts = [a?.since, b?.since].filter((t): t is number => t !== undefined);
+    return {
+      wh: (a?.wh ?? 0) - (b?.wh ?? 0),
+      filledMs: Math.max(a?.filledMs ?? 0, b?.filledMs ?? 0),
+      countedMs: Math.max(a?.countedMs ?? 0, b?.countedMs ?? 0),
+      ...(starts.length > 0 ? { since: Math.min(...starts) } : {}),
+      bars: [...bars.values()].sort((x, y) => x.start - y.start),
+    };
+  }
+  if (layout === "mirrored") return early.roles[side.role];
+  if (layout === "stacked" || layout === "single") return early.sources[side.entity];
+  return undefined;
+}
+
+/** Filled and counted time of the card's own bars of a side (EM-11). */
+function counted(bars: EnergyBar[]): { filledMs: number; countedMs: number } {
+  let filledMs = 0;
+  let countedMs = 0;
+  for (const bar of bars) {
+    filledMs += bar.filledMs ?? 0;
+    countedMs += bar.countedMs ?? 0;
+  }
+  return { filledMs, countedMs };
+}
+
 function totalMean(parts: Part[], view?: EnergyView): number | null | undefined {
   if (!view) return undefined;
   let sum = 0;
@@ -1232,7 +1301,7 @@ export class EnerLensDetail extends LitElement {
       // The axis the state of charge follows: the bars', half a bar wider on
       // each side as the chart draws bars, or the power chart's (DF-5).
       let axis: { from: number; to: number; min: number; max: number } | undefined;
-      let step: "hour" | "day" = "hour";
+      let step: "hour" | "day" | "month" = "hour";
       const drawn: NonNullable<typeof this._drawn> = { period: this._period, range: this._range };
       if (energy) {
         const view = (await figures) as EnergyView;
@@ -1250,7 +1319,8 @@ export class EnerLensDetail extends LitElement {
         this._drawEnergy(view);
         const d = view.detail;
         if (d) {
-          const half = (d.step === "hour" ? HOUR : 24 * HOUR) / 2;
+          const half =
+            (d.step === "hour" ? HOUR : d.step === "month" ? 30 * 24 * HOUR : 24 * HOUR) / 2;
           axis = { from: d.axisFrom, to: d.axisTo, min: d.axisFrom - half, max: d.axisTo + half };
           step = d.step;
         } else if (plan.series.length === 0) {
@@ -2197,7 +2267,12 @@ export class EnerLensDetail extends LitElement {
     const starts: number[] = [];
     for (let t = detail.axisFrom; t < detail.axisTo; ) {
       starts.push(t);
-      t = detail.step === "hour" ? t + HOUR : bucketStart(t + 36 * HOUR, "day", tz);
+      t =
+        detail.step === "hour"
+          ? t + HOUR
+          : detail.step === "month"
+            ? bucketStart(t + 32 * 24 * HOUR, "month", tz)
+            : bucketStart(t + 36 * HOUR, "day", tz);
     }
     const series = sides.map((side) => {
       const bars = new Map<number, EnergyBar>(barsOf(side).map((b) => [b.start, b]));
@@ -2227,6 +2302,34 @@ export class EnerLensDetail extends LitElement {
         }),
       };
     });
+    // Each sensor's own bars before the card's start: grey, measured but not
+    // in the card's figure (DF-3). Stacked on the side's, so a bucket the
+    // start falls in shows both parts.
+    const grey = this._paint("var(--disabled-text-color, #bdbdbd)");
+    for (const side of sides) {
+      const own = earlyOf(side, plan.layout, view);
+      if (!own) continue;
+      const bars = new Map<number, EnergyBar>(own.bars.map((b) => [b.start, b]));
+      series.push({
+        id: `${side.entity}#early`,
+        name: `${side.name} · ${localize("detail.early_bar", hass)}`,
+        type: "bar",
+        stack: "pair",
+        barMaxWidth: 28,
+        itemStyle: { color: grey, borderRadius: 2 },
+        data: starts.map((t, i) => {
+          const bar = bars.get(t);
+          const middle = t + ((starts[i + 1] ?? detail.axisTo) - t) / 2;
+          if (!bar) return [middle, null];
+          const wh = plan.layout === "mirrored" ? Math.max(0, bar.wh) : bar.wh;
+          const point: [number, number] = [middle, (side.sign * wh) / 1000];
+          // Filled in from neighbouring values: paler, as the coloured bars (EM-11).
+          return warnTier(bar.filledShare) > 0
+            ? { value: point, itemStyle: { opacity: 0.45 } }
+            : point;
+        }),
+      });
+    }
     // HA's number format, as the totals above (DF-12).
     const format = new Intl.NumberFormat(localeFor(hass), { maximumFractionDigits: 1 });
     const mirrored = plan.layout === "mirrored";
@@ -2377,6 +2480,68 @@ export class EnerLensDetail extends LitElement {
     </div>`;
   }
 
+  /**
+   * Why the card counts less than the window shows (DF-3): its start, the
+   * sensor that set it, and the card's own figures - both directions of a
+   * grid or battery.
+   */
+  private _earlyNote(view: EnergyView, plan: Plan, sides: Series[], config: Config): string {
+    const hass = this._hass;
+    if (!hass) return "";
+    const card = (mean: number | null | undefined) =>
+      mean === null || mean === undefined ? "—" : formatEnergy(Math.abs(mean * view.hours), hass);
+    /** A half of a signed sensor: the card's figure of that role (EM-3). */
+    const half = (role: EnergyRole) => {
+      const bars = view.detail?.bars[role];
+      return bars ? bars.reduce((sum, b) => sum + b.wh, 0) / view.hours : null;
+    };
+    let values: string[];
+    const side = sides[0];
+    if (plan.layout === "stacked" && plan.parts) values = [card(totalMean(plan.parts, view))];
+    else if (plan.layout === "mirrored") {
+      // Both directions, also one that began with the card (DF-3).
+      values = sides.map((s) => `${s.name} ${card(view.meanW(s.entity))}`);
+    } else if (side?.roles) {
+      // One signed sensor: both of its halves, never the balance (DF-3).
+      values = side.roles
+        .filter((role): role is EnergyRole => role !== undefined)
+        .map((role) => `${localize(`detail.${role}`, hass)} ${card(half(role))}`);
+    } else {
+      values = [
+        card(
+          side?.invert
+            ? turned(side.entity, [{ entity: side.entity, invert: true, quiet: true }], view)
+            : view.meanW(side?.entity ?? ""),
+        ),
+      ];
+    }
+    // The node's name; a direction's where the node has a sensor for each (EM-9).
+    const lateBy = view.lateBy;
+    let sensor = "—";
+    if (lateBy) {
+      const split =
+        ((lateBy === "import" || lateBy === "export") && config.sources.grid.kind === "split") ||
+        ((lateBy === "discharge" || lateBy === "charge") &&
+          config.sources.battery.kind === "split");
+      const node: Record<EnergyRole, string> = {
+        solar: "node.solar",
+        import: "node.grid",
+        export: "node.grid",
+        discharge: "node.battery",
+        charge: "node.battery",
+        house: "node.house",
+      };
+      sensor = localize(split ? `detail.${lateBy}` : node[lateBy], hass);
+    }
+    // Never "(there —)": without a known figure the note leaves it out.
+    const known = values.filter((v) => !v.endsWith("—"));
+    return localize(known.length > 0 ? "energy.early" : "energy.early_plain", hass, {
+      date: formatDay(view.from, hass, view.detail?.step === "hour"),
+      sensor,
+      values: known.join(", "),
+    });
+  }
+
   private _renderContent(state: NonNullable<ReturnType<DetailCard["detailState"]>>) {
     const params = this._params;
     const hass = this._hass;
@@ -2388,6 +2553,65 @@ export class EnerLensDetail extends LitElement {
     const extras = extrasShown(plan, !this._power);
     const more = (entity: string) => (ev: Event) =>
       openMoreInfo(ev.currentTarget as EventTarget, entity);
+    // Before a late card start, each sensor's own values come on top (DF-3).
+    const earlies = sides.map((side) => earlyOf(side, plan.layout, view));
+    const earlyWh = earlies.reduce((sum, e) => sum + (e?.wh ?? 0), 0);
+    const withEarly = (mean: number | null | undefined) =>
+      view && mean !== null && mean !== undefined && earlies.some(Boolean)
+        ? mean + earlyWh / view.hours
+        : mean;
+    /** The whole shown span's warning (DF-3): filled time, or a start of its own. */
+    const earlyMark = (side: Series, own: EarlySeries): EnergyMark => {
+      if (own.since !== undefined) {
+        return {
+          tier: 2,
+          note: localize("energy.since", hass, {
+            date: formatDay(own.since, hass, view?.detail?.step === "hour"),
+          }),
+        };
+      }
+      const shareOf = (bars: EnergyBar[], before?: { filledMs: number; countedMs: number }) => {
+        const card = counted(bars);
+        const all = card.countedMs + (before?.countedMs ?? 0);
+        return all > 0 ? (card.filledMs + (before?.filledMs ?? 0)) / all : 0;
+      };
+      // A signed sensor: each half on its own, the worse counts - as the node (EM-11).
+      const early = view?.detail?.early;
+      const share = side.roles
+        ? Math.max(
+            0,
+            ...side.roles.map((role) =>
+              role ? shareOf(view?.detail?.bars[role] ?? [], early?.roles[role]) : 0,
+            ),
+          )
+        : shareOf(
+            plan.layout === "mirrored"
+              ? (view?.detail?.bars[side.role] ?? [])
+              : (view?.detail?.entityBars[side.entity] ?? []),
+            own,
+          );
+      const tier = warnTier(share);
+      return {
+        tier,
+        note:
+          tier > 0
+            ? localize("energy.filled", hass, {
+                percent: new Intl.NumberFormat(localeFor(hass), {
+                  style: "percent",
+                  maximumFractionDigits: 0,
+                }).format(Math.max(share, 0.01)),
+              })
+            : "",
+      };
+    };
+    // The sum of stacked PV sources: the worst of its sources over the whole span.
+    let stackedMark: EnergyMark | undefined = marks?.solar;
+    sides.forEach((side, i) => {
+      const own = earlies[i];
+      if (!own) return;
+      const m = earlyMark(side, own);
+      if (!stackedMark || m.tier > stackedMark.tier) stackedMark = m;
+    });
     // The values below the power - or above it, the charge tapped (I-2).
     const below = extras.map((extra, i) => {
       const chart = this._extraCharts[i];
@@ -2424,20 +2648,21 @@ export class EnerLensDetail extends LitElement {
           // The parts' sum first: the node's figure (DF-16).
           plan.layout === "stacked" && plan.parts
             ? html`<span class="sum total ${
-                marks?.solar && marks.solar.tier > 0 ? `warn${marks.solar.tier}` : ""
+                stackedMark && stackedMark.tier > 0 ? `warn${stackedMark.tier}` : ""
               }"
-                title=${marks?.solar?.note ?? ""}
+                title=${stackedMark?.note ?? ""}
                 >${plan.title}${
                   view
-                    ? html` <b>${energyOf(totalMean(plan.parts, view), view, hass)}</b>`
+                    ? html` <b>${energyOf(withEarly(totalMean(plan.parts, view)), view, hass)}</b>`
                     : nothing
                 }</span
               >`
             : nothing
         }
-        ${sides.map((side) => {
+        ${sides.map((side, index) => {
+          const own = earlies[index];
           // The power view names the sides; a period adds its totals (DF-3, DF-9).
-          const mean =
+          const cardMean =
             plan.layout === "total" && plan.parts
               ? totalMean(plan.parts, view)
               : plan.layout === "stacked"
@@ -2445,6 +2670,11 @@ export class EnerLensDetail extends LitElement {
                 : side.invert
                   ? turned(side.entity, [{ entity: side.entity, invert: true, quiet: true }], view)
                   : view?.meanW(side.entity);
+          // Its own values before the card's start on top: the full sum (DF-3).
+          const mean =
+            own && view && cardMean !== null && cardMean !== undefined
+              ? cardMean + own.wh / view.hours
+              : cardMean;
           // A signed grid's balance carries the node's arrow, not a minus (EM-3).
           const signedArrow =
             side.arrows && !this._power && view && mean !== null && mean !== undefined
@@ -2466,19 +2696,22 @@ export class EnerLensDetail extends LitElement {
                       ? `${mean < 0 ? "−" : ""}${formatEnergy(Math.abs(mean * view.hours), hass)}`
                       : formatEnergy(Math.max(0, mean * view.hours), hass)
                 : "—";
-          // A source's own warning, not the sum's (EM-11).
-          const mark = side.roles
-            ? // The worse of the two halves, as the node takes it (EM-11).
-              [marks?.[side.roles[0]], side.roles[1] ? marks?.[side.roles[1]] : undefined].reduce(
-                (a, b) => (b && (!a || b.tier > a.tier) ? b : a),
-                undefined as EnergyMark | undefined,
-              )
-            : plan.layout === "stacked" || plan.layout === "single"
-              ? view?.marks.consumers[side.entity]
-              : // The rest's own warning, as its row shows it (EM-11).
-                params.node === "rest"
-                ? view?.marks.rest
-                : marks?.[side.role];
+          // A source's own warning, not the sum's (EM-11); with values before
+          // the card's start, over the whole shown span (DF-3).
+          const mark = own
+            ? earlyMark(side, own)
+            : side.roles
+              ? // The worse of the two halves, as the node takes it (EM-11).
+                [marks?.[side.roles[0]], side.roles[1] ? marks?.[side.roles[1]] : undefined].reduce(
+                  (a, b) => (b && (!a || b.tier > a.tier) ? b : a),
+                  undefined as EnergyMark | undefined,
+                )
+              : plan.layout === "stacked" || plan.layout === "single"
+                ? view?.marks.consumers[side.entity]
+                : // The rest's own warning, as its row shows it (EM-11).
+                  params.node === "rest"
+                  ? view?.marks.rest
+                  : marks?.[side.role];
           // The card's own sum: no entity carries it, so no link - the raw
           // sensor's would show another figure (DF-14, Markus 27.10.2026).
           if (plan.layout === "total") {
@@ -2522,9 +2755,13 @@ export class EnerLensDetail extends LitElement {
       ${
         view?.lateStart
           ? html`<div class="late">
-            ${localize("energy.late", hass, {
-              date: formatDay(view.from, hass, view.detail?.step === "hour"),
-            })}
+            ${
+              earlies.some(Boolean)
+                ? this._earlyNote(view, plan, sides, state.config)
+                : localize("energy.late", hass, {
+                    date: formatDay(view.from, hass, view.detail?.step === "hour"),
+                  })
+            }
           </div>`
           : nothing
       }

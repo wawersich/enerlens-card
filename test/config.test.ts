@@ -1182,7 +1182,7 @@ describe("energy periods (REQ EM-1, EM-3)", () => {
     expectError(() => periods(SPLIT, "today"), "error.config.list", "view.energy_periods");
     // "day" was the first name of "today"; never published, so no alias.
     expectError(() => periods(SPLIT, ["day"]), "error.config.enum", "view.energy_periods");
-    expectError(() => periods(SPLIT, ["year"]), "error.config.enum", "view.energy_periods");
+    expectError(() => periods(SPLIT, ["decade"]), "error.config.enum", "view.energy_periods");
   });
 
   it("takes signed sensors too, but no derived grid or battery (EM-3, E-1)", () => {
@@ -1251,7 +1251,7 @@ describe("quick buttons (REQ 2.16, QB-2 … QB-8)", () => {
     expectError(() => read({ view: { modes: "current" } }), "error.config.list", "view.modes");
     expectError(() => read({ list: { scope: ["all"] } }), "error.config.enum", "list.scope");
     expectError(
-      () => read({ view: { default_energy: "year" } }),
+      () => read({ view: { default_energy: "decade" } }),
       "error.config.enum",
       "view.default_energy",
     );

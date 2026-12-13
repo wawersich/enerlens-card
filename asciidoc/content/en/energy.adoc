@@ -39,7 +39,7 @@ the attribute `state_class: measurement`.
 [source,yaml]
 ----
 view:
-  energy_periods: [power, today, 24h, week, 7d, month, 30d]   # any of them
+  energy_periods: [power, today, yesterday, 24h, week, last_week, 7d, month, last_month, 30d, year, 365d]   # any of them
 ----
 
 In the editor the periods sit in the group *Quick buttons*, part
@@ -60,12 +60,39 @@ _Quick buttons_):
 |===
 |Key |Chip |Period
 |`today` |Today |since midnight
+|`yesterday` |Yesterday |the whole day before
 |`24h` |24 h |the last 24 hours
 |`week` |Week |since the first day of the week as set in your Home Assistant profile
+|`last_week` |Last week |the whole week before
 |`7d` |7 days |the last 7 × 24 hours
 |`month` |Month |since the first of the month
+|`last_month` |Last month |the whole month before
 |`30d` |30 days |the last 30 × 24 hours
+|`year` |Year |since 1 January
+|`365d` |365 days |the last 365 × 24 hours
 |===
+
+Yesterday, last week and last month are over: they end with their last day.
+Just after midnight their last hour is still missing until Home Assistant has
+written it. Once the day after is in the statistics too, the card no longer
+asks for them again.
+
+*Year and 365 days* are worked out from daily figures: each past day is
+computed once and kept in the browser, yesterday and today are added fresh
+each time. The figures are the same as from one computation over the whole
+period. With either of them switched on, the card loads the missing days in
+the background ten seconds after opening, month by month; after that it
+checks one day every five minutes, so statistics corrected later arrive too.
+The detail window shows monthly bars, the state of charge as a band per month.
+
+[NOTE]
+====
+Only finished daily figures of the configured sensors are kept, no raw data,
+in the browser of each device on its own - for every Home Assistant user of
+that browser. Clearing the browser data empties this store; the card then
+loads again. Safari clears it after seven days without a visit, a private
+window does not keep it. Each new version of the card builds it up once anew.
+====
 
 Every period ends at the last statistics Home Assistant has written, a few
 minutes behind the clock. The rolling ones are exact to five minutes; _30
@@ -191,12 +218,26 @@ as a gap, rather than as a measured zero.
 Statistics only exist from the moment a sensor is created, so new helpers show
 "Month from 10/21" in the chip until a whole month has passed.
 
+The window of a single sensor – solar, a PV source, grid, battery, a
+consumer – still shows the whole period from that sensor's own start: the bars
+before the card's start are grey (measured, but not in the card's figure;
+filled-in ones a little paler), the full sum stands on top, and a note below
+names the sensor that sets the card's start and the figure the card counts.
+House and rest begin with the card. For year and 365 days the card fetches the
+days before its start in the background; a window opened sooner computes them
+when it opens.
+
 *How sure a figure is.* Home Assistant's statistics can have holes - a
 restart, an integration that was down. The card fills an hour that is missing
 for one of the balance values (PV, import, export, discharge, charge, house)
 from the other five, otherwise from the same hour the day before (or after).
-An hour without PV after a dark hour counts as zero: small inverters switch
-off at night. A figure is then coloured by how much of the period was filled:
+An hour without PV counts as zero when the last PV value measured before it
+was close to zero: small inverters switch off at night. The card looks back
+no further than midnight of the day before; after an evening hour just above
+the threshold, an hour without a value still counts as dark when there was no
+light at that time the day before. If a PV source sends nothing for longer
+(snow, an outage), the time counts as filled. A figure is then
+coloured by how much of the period was filled:
 
 [cols=",",options="header",]
 |===

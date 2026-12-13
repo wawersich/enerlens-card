@@ -8,7 +8,7 @@ The header has up to four quick buttons; each tap steps to the next value:
 |===
 |Quick button |Values |Key |Default
 |*Smoothing* |Now, short average, long average |`view.modes`: `current`, `avg_short`, `avg_long` |all three
-|*Power/energy* |power, energy over a period |`view.energy_periods`: `power`, `today`, `24h`, `week`, `7d`, `month`, `30d` |`power`, `today`, `24h`, `week` - see below
+|*Power/energy* |power, energy over a period |`view.energy_periods`: `power`, `today`, `yesterday`, `24h`, `week`, `last_week`, `7d`, `month`, `last_month`, `30d`, `year`, `365d` |`power`, `today`, `24h`, `week` - see below
 |*PV scale* |shares on the ring, power relative to peak power - only with several PV sources |`view.pv_scales`: `share`, `peak` |both, as far as possible - `peak` needs `kwp` on every source
 |*List scope* |filtered list, every consumer |`list.scope`: `filtered`, `full` |both
 |===

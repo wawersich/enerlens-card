@@ -84,6 +84,7 @@ describe("several PV sources in a period (PV-2)", () => {
       {
         from: 0,
         to: 10 * 3_600_000,
+        dataEnd: 10 * 3_600_000,
         lateStart: false,
         main: {
           solar: { wh: 5000, filledShare: 0.05 },
@@ -125,6 +126,7 @@ describe("a signed grid split once per period, with a balcony past the house met
       {
         from: 0,
         to: 10 * 3_600_000,
+        dataEnd: 10 * 3_600_000,
         lateStart: false,
         main: {
           solar: { wh: 20000 + balconyWh, filledShare: 0 },
@@ -186,6 +188,7 @@ describe("the battery's task on the signed-grid path (EM-8, P-14)", () => {
       {
         from: 0,
         to: 10 * 3_600_000,
+        dataEnd: 10 * 3_600_000,
         lateStart: false,
         main: {
           solar: { wh: 10000, filledShare: 0 },

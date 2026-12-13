@@ -41,7 +41,7 @@ Zustände_: Die Entität muss das Attribut `state_class: measurement` haben.
 [source,yaml]
 ----
 view:
-  energy_periods: [power, today, 24h, week, 7d, month, 30d]   # beliebig viele
+  energy_periods: [power, today, yesterday, 24h, week, last_week, 7d, month, last_month, 30d, year, 365d]   # beliebig viele
 ----
 
 Im Editor stehen die Zeiträume in der Gruppe *Quick-Buttons*, Teil
@@ -62,12 +62,41 @@ Woche an (siehe _Quick-Buttons_):
 |===
 |Schlüssel |Chip |Zeitraum
 |`today` |Heute |seit 0 Uhr
+|`yesterday` |Gestern |der ganze Vortag
 |`24h` |24 h |die letzten 24 Stunden
 |`week` |Woche |seit dem ersten Wochentag laut deinem Home-Assistant-Profil
+|`last_week` |Letzte Woche |die ganze Woche davor
 |`7d` |7 Tage |die letzten 7 × 24 Stunden
 |`month` |Monat |seit dem Monatsersten
+|`last_month` |Letzter Monat |der ganze Monat davor
 |`30d` |30 Tage |die letzten 30 × 24 Stunden
+|`year` |Jahr |seit dem 1. Januar
+|`365d` |365 Tage |die letzten 365 × 24 Stunden
 |===
+
+Gestern, Letzte Woche und Letzter Monat sind abgeschlossen: Sie enden mit ihrem
+letzten Tag. Kurz nach Mitternacht fehlt dort noch die letzte Stunde, bis Home
+Assistant sie geschrieben hat. Sobald auch der Tag danach in der Statistik
+steht, fragt die Karte sie nicht mehr neu ab.
+
+*Jahr und 365 Tage* rechnet die Karte aus Tageswerten: Jeder vergangene Tag
+wird einmal berechnet und im Browser gespeichert, gestern und heute kommen
+jedes Mal frisch dazu. Die Zahlen sind dieselben wie bei einer Rechnung über
+den ganzen Zeitraum am Stück. Ist eine der beiden Optionen eingeschaltet, lädt
+die Karte die fehlenden Tage zehn Sekunden nach dem Öffnen im Hintergrund,
+Monat für Monat; danach prüft sie alle fünf Minuten einen Tag nach, damit auch
+nachträglich korrigierte Statistik ankommt. Im Detailfenster stehen Monatsbalken,
+der Ladestand als Band je Monat.
+
+[NOTE]
+====
+Gespeichert werden nur fertige Tageswerte der eingetragenen Sensoren, keine
+Rohdaten, im Browser jedes Geräts für sich - für alle Home-Assistant-Nutzer,
+die denselben Browser nutzen. Löschen der Browserdaten leert diesen Speicher;
+die Karte lädt dann neu. Safari löscht ihn nach sieben Tagen ohne Besuch, ein
+privates Fenster behält ihn nicht. Mit jeder neuen Version der Karte wird er
+einmal neu aufgebaut.
+====
 
 Jeder Zeitraum endet bei der letzten Statistik, die Home Assistant geschrieben
 hat, ein paar Minuten hinter der Uhr. Die rollenden sind auf fünf Minuten
@@ -201,13 +230,27 @@ aus der Statistik heraus, statt ihn als gemessene Null einzutragen.
 Statistik gibt es erst ab dem Anlegen eines Sensors; neue Helfer zeigen darum
 „Monat ab 21.10." im Chip, bis ein ganzer Monat vorbei ist.
 
+Das Fenster eines einzelnen Sensors – PV, PV-Quelle, Netz, Batterie,
+Verbraucher – zeigt trotzdem den ganzen Zeitraum ab dessen eigenem Beginn: Die
+Balken vor dem Beginn der Karte sind grau (gemessen, aber nicht im Wert der
+Karte; ergänzte etwas heller), oben steht die volle Summe, darunter ein Hinweis,
+welcher Sensor den Beginn der Karte bestimmt und welchen Wert die Karte zählt.
+Haus und Rest beginnen mit der Karte. Bei Jahr und 365 Tagen holt die Karte die
+Tage vor ihrem Beginn im Hintergrund; ist das Fenster schneller, rechnet es sie
+beim Öffnen nach.
+
 *Wie sicher ein Wert ist.* Die Statistik von Home Assistant kann Löcher haben
 
 * ein Neustart, eine Integration, die ausgefallen war. Fehlt in einer Stunde
 einer der Bilanzwerte (PV, Bezug, Einspeisung, Entladen, Laden, Haus), ergänzt
 die Karte ihn aus den anderen fünf, sonst aus derselben Stunde des Vortags (oder
-Folgetags). Eine Stunde ohne PV nach einer dunklen Stunde zählt als null:
-kleine Wechselrichter schalten nachts ab. Ein Wert wird dann danach gefärbt, wie
+Folgetags). Eine Stunde ohne PV zählt als null, wenn der letzte gemessene
+PV-Wert davor fast null war: kleine Wechselrichter schalten nachts ab. Die Karte
+schaut dafür höchstens bis Mitternacht des Vortags zurück; nach einer Abendstunde
+knapp über der Schwelle zählt eine Stunde ohne Wert auch dann als dunkel, wenn
+am Vortag zur selben Zeit kein Licht war. Liefert eine PV-Quelle länger gar
+nichts (Schnee, Ausfall), zählt die Zeit als ergänzt. Ein
+Wert wird dann danach gefärbt, wie
 viel vom Zeitraum ergänzt ist:
 
 [cols=",",options="header",]

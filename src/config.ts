@@ -77,8 +77,22 @@ const DEFAULT_ICONS: Partial<Record<NodeKey, string>> = {
 };
 
 const VIEW_MODES: readonly ViewMode[] = ["current", "avg_short", "avg_long"];
-const ENERGY_PERIODS: readonly EnergyPeriod[] = ["today", "24h", "week", "7d", "month", "30d"];
-const ENERGY_CHOICES: readonly EnergyChoice[] = ["power", ...ENERGY_PERIODS];
+/** Every period in its fixed order: by kind, each running, past, rolling (EM-1, EM-17). */
+const ENERGY_PERIODS: readonly EnergyPeriod[] = [
+  "today",
+  "yesterday",
+  "24h",
+  "week",
+  "last_week",
+  "7d",
+  "month",
+  "last_month",
+  "30d",
+  "year",
+  "365d",
+];
+/** What `view.energy_periods` offers, for the card and the editor alike (QB-2). */
+export const ENERGY_CHOICES: readonly EnergyChoice[] = ["power", ...ENERGY_PERIODS];
 /** Offered without any configuration, once the statistics are there (QB-8). */
 const ENERGY_DEFAULT: readonly EnergyChoice[] = ["power", "today", "24h", "week"];
 const LIST_SCOPES: readonly ListScope[] = ["filtered", "full"];
@@ -109,6 +123,7 @@ export const KNOWN_KEYS: ReadonlySet<string> = new Set([
   "nodes",
   "memory_id",
   "layout",
+  "debug",
 ]);
 
 /**
@@ -214,6 +229,40 @@ function readHistory(value: unknown, hass?: HomeAssistant): Config["list"]["hist
     place: readEnum(raw.place, HISTORY_PLACES, "list.history.place", "auto", hass),
     hours,
   };
+}
+
+const SWITCH_ON = new Set(["on", "true", "yes"]);
+const SWITCH_OFF = new Set(["off", "false", "no", ""]);
+
+/**
+ * The undocumented `debug` block (QB-16). HA reads YAML 1.2: `on` and `yes`
+ * arrive as text, so text is read too. Anything else is off with a warning -
+ * a tool for the development cards never makes an error card.
+ */
+function readDebug(value: unknown, hass?: HomeAssistant): Config["debug"] {
+  const off = { cacheReset: false };
+  if (isUnset(value)) return off;
+  if (!isRecord(value)) {
+    console.warn(
+      localize("error.config.unknown_value", hass, { field: "debug", allowed: "cache_reset: on" }),
+    );
+    return off;
+  }
+  const raw = value.cache_reset;
+  if (raw === undefined || raw === null || raw === false) return off;
+  if (raw === true) return { cacheReset: true };
+  if (typeof raw === "string") {
+    const word = raw.trim().toLowerCase();
+    if (SWITCH_ON.has(word)) return { cacheReset: true };
+    if (SWITCH_OFF.has(word)) return off;
+  }
+  console.warn(
+    localize("error.config.unknown_value", hass, {
+      field: "debug.cache_reset",
+      allowed: "on, off",
+    }),
+  );
+  return off;
 }
 
 function readBoolean(
@@ -1502,6 +1551,7 @@ function warnUnknownKeys(raw: Record<string, unknown>, hass?: HomeAssistant): vo
  * dev-docs/yaml-formats.md): `view.show_selector`, `list.rest_label`.
  */
 const BLOCK_KEYS: Readonly<Record<string, ReadonlySet<string>>> = {
+  debug: new Set(["cache_reset"]),
   entities: new Set(["solar", "grid", "battery", "house", "battery_soc", "grid_status"]),
   list: new Set([
     "enabled",
@@ -1774,6 +1824,7 @@ function readConfig(raw: RawConfig, hass?: HomeAssistant): Config {
       typeof rawRecord.memory_id === "number"
         ? String(rawRecord.memory_id)
         : readString(rawRecord.memory_id, "memory_id", hass),
+    debug: readDebug(rawRecord.debug, hass),
     sources: { solar, grid, battery, house, batterySoc },
     gridStatus,
     solarSources,

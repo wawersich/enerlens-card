@@ -9,7 +9,7 @@ nächsten Wert:
 |===
 |Quick-Button |Werte |Schlüssel |Standard
 |*Glättung* |Jetzt, kurzer Mittelwert, langer Mittelwert |`view.modes`: `current`, `avg_short`, `avg_long` |alle drei
-|*Leistung/Energie* |Leistung, Energie über einen Zeitraum |`view.energy_periods`: `power`, `today`, `24h`, `week`, `7d`, `month`, `30d` |`power`, `today`, `24h`, `week` - siehe unten
+|*Leistung/Energie* |Leistung, Energie über einen Zeitraum |`view.energy_periods`: `power`, `today`, `yesterday`, `24h`, `week`, `last_week`, `7d`, `month`, `last_month`, `30d`, `year`, `365d` |`power`, `today`, `24h`, `week` - siehe unten
 |*PV-Skala* |Anteile am Ring, Leistung im Verhältnis zur Spitzenleistung – nur mit mehreren PV-Quellen |`view.pv_scales`: `share`, `peak` |beide, soweit möglich – `peak` braucht `kwp` an jeder Quelle
 |*Listenumfang* |gefilterte Liste, alle Verbraucher |`list.scope`: `filtered`, `full` |beide
 |===

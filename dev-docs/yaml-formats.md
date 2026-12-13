@@ -526,6 +526,19 @@ and is ignored. Nested blocks are not checked for unknown keys.
   has its row, always, at night too. The editor kept the key when a list of
   two lost a source, so such boards show the row after the update; removing
   `list.solar` restores the old picture (CHANGELOG says so).
+- `view.energy_periods` / `view.default_energy`: new values `yesterday`,
+  `last_week`, `last_month`, `year`, `365d`: **ADDED.** (REQ EM-1, EM-17,
+  EM-18.) Closed past periods and the two long ones (day cache in the
+  browser). No migration: the old values keep their meaning. 1.5.2 shows an
+  error card for any of the new values (unknown value) - a downgrade needs
+  them removed.
+- `debug.cache_reset` (`true`, or the text `on`/`true`/`yes`, any case;
+  default off): **ADDED, internal.** (REQ QB-16.) Deliberately undocumented -
+  not in README, homepage or editor; meant for the development cards. Shows a
+  quick button that clears the energy cache of the browser. Anything else
+  reads as off with a warning, never an error card; the editor keeps the
+  `debug` block as it is. 1.5.2 warns about `debug` as an unknown key, no
+  error card.
 - `list.solar_always` (`true | false`, default `false`): **ADDED.** (REQ
   PV-11.) With several sources every one stays on its row, at 0 W too,
   whatever the list scope. Anything but a boolean is an error, as for every
