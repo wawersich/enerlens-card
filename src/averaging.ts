@@ -325,11 +325,13 @@ export async function fetchHistory(
   entityIds: string[],
   minutes: number,
   timeoutMs = 5000,
+  /** Where the window ends - now, or the end of a past period (DF-5, EM-17). */
+  end = Date.now(),
 ): Promise<Record<string, Sample[]>> {
   const result: Record<string, Sample[]> = {};
   if (entityIds.length === 0) return result;
 
-  const endTime = Date.now();
+  const endTime = end;
   const startTime = endTime - minutes * 60_000;
   const request = hass.callWS<unknown>({
     type: "history/history_during_period",

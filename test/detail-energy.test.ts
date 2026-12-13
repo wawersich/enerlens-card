@@ -65,6 +65,10 @@ let holdMonth: Promise<void> | undefined;
 let failMonth = false;
 /** Means to use instead of MEANS in one test. */
 let override: Record<string, (t: number) => number> = {};
+/** Where a sensor's statistics begin, in one test. */
+let firstRow: Record<string, number> = {};
+/** Hours without a row, per sensor, in one test. */
+let holes: Record<string, (t: number) => boolean> = {};
 const MONTH_START = Date.parse("2026-10-10T00:00:00Z");
 
 function fakeHass(): HomeAssistant {
@@ -103,6 +107,8 @@ function fakeHass(): HomeAssistant {
         if (!mean) continue;
         out[id] = [];
         for (let t = start; t + H <= Math.floor(Date.now() / H) * H; t += H) {
+          if (t < (firstRow[id] ?? 0)) continue;
+          if (holes[id]?.(t)) continue;
           out[id].push({ start: t, mean: mean(t) });
         }
       }
@@ -194,6 +200,8 @@ describe("the detail window in a period (REQ DF-3)", () => {
     holdMonth = undefined;
     failMonth = false;
     override = {};
+    firstRow = {};
+    holes = {};
     detailSetup.chartTag = "ha-chart-base";
     detailSetup.chartWaitMs = 5000;
     localStorage.clear();
@@ -616,5 +624,215 @@ describe("the detail window in a period (REQ DF-3)", () => {
     expect(seen).toHaveLength(1);
     // Closed first: more-info keeps the focus, it does not go back to the node.
     expect(order).toEqual(["closed", "more-info"]);
+  });
+
+  it("a late house: the PV window from its own start, grey before the card's (DF-3)", async () => {
+    firstRow = { "sensor.house": Date.parse("2026-10-05T00:00:00Z") };
+    const el = await mount();
+    cardChip(el)?.click();
+    await settle(el);
+    cardChip(el)?.click();
+    await settle(el);
+    expect(cardLabel(el)).toBe("Monat ab 5.10.");
+    const node = text(el.shadowRoot?.querySelector(".node.solar .value"));
+    const d = await open(el, "solar");
+    const c = chart(d);
+    expect(c?.data.map((s) => s.name)).toEqual(["PV", "PV · gemessen, nicht im Wert der Karte"]);
+    const grey = c?.data[1];
+    const value = (p: unknown) =>
+      Array.isArray(p) ? p[1] : (p as { value: [number, number] }).value[1];
+    // 1. to 4.10.: 16 hours of 3 kW a day, grey; nothing grey from the 5th.
+    const greyBars = (grey?.data ?? []).map(value);
+    expect(greyBars.slice(0, 4)).toEqual([48, 48, 48, 48]);
+    expect(greyBars.slice(4).every((v) => v === null)).toBe(true);
+    const colour = (c?.data[0].data ?? []).map(value);
+    expect(colour.slice(0, 4).every((v) => v === null)).toBe(true);
+    expect(colour[4]).toBe(48);
+    // On top the full sum; below, why the card counts less, and what it counts.
+    const sum = text(d.shadowRoot?.querySelector(".sum b"));
+    const late = text(d.shadowRoot?.querySelector(".late"));
+    expect(late).toContain("ab 5.10.");
+    expect(late).toContain("Haus");
+    expect(late).toContain(node.replace(/\s*kWh.*/, ""));
+    expect(sum).not.toBe(node);
+    expect(Number.parseFloat(sum.replace(/\./g, "").replace(",", "."))).toBeCloseTo(
+      Number.parseFloat(node.replace(/\./g, "").replace(",", ".")) + 192,
+      0,
+    );
+  });
+
+  it("a late house: the house window as before, no grey bars (DF-3)", async () => {
+    firstRow = { "sensor.house": Date.parse("2026-10-05T00:00:00Z") };
+    const el = await mount();
+    cardChip(el)?.click();
+    await settle(el);
+    cardChip(el)?.click();
+    await settle(el);
+    const d = await open(el, "house");
+    expect(chart(d)?.data.map((s) => s.name)).toEqual(["Haus"]);
+  });
+
+  it("a late house: the grid window names both of the card's figures (DF-3)", async () => {
+    firstRow = { "sensor.house": Date.parse("2026-10-05T00:00:00Z") };
+    const el = await mount();
+    cardChip(el)?.click();
+    await settle(el);
+    cardChip(el)?.click();
+    await settle(el);
+    const d = await open(el, "grid");
+    expect(chart(d)?.data.map((s) => s.name)).toEqual([
+      "Bezug",
+      "Einspeisung",
+      "Bezug · gemessen, nicht im Wert der Karte",
+      "Einspeisung · gemessen, nicht im Wert der Karte",
+    ]);
+    const late = text(d.shadowRoot?.querySelector(".late"));
+    expect(late).toMatch(/dort Bezug [\d.,]+ kWh, Einspeisung [\d.,]+ kWh/);
+  });
+
+  it("a late house: stacked PV sources all grey before it, each named (DF-3)", async () => {
+    firstRow = { "sensor.house": Date.parse("2026-10-05T00:00:00Z") };
+    const el = await mount({
+      ...CONFIG,
+      entities: {
+        ...CONFIG.entities,
+        solar: [
+          { entity: "sensor.roof", name: "Dach" },
+          { entity: "sensor.balcony", name: "Balkon" },
+        ],
+      },
+    });
+    cardChip(el)?.click();
+    await settle(el);
+    cardChip(el)?.click();
+    await settle(el);
+    const d = await open(el, "solar");
+    const series = chart(d)?.data ?? [];
+    expect(series.map((s) => s.name)).toEqual([
+      "Dach",
+      "Balkon",
+      "Dach · gemessen, nicht im Wert der Karte",
+      "Balkon · gemessen, nicht im Wert der Karte",
+    ]);
+    expect(series[2].itemStyle?.color).toBe(series[3].itemStyle?.color);
+    expect(series[2].itemStyle?.color).not.toBe(series[0].itemStyle?.color);
+  });
+
+  it("a late grid direction: the grid window still names both card figures (DF-3)", async () => {
+    firstRow = {
+      "sensor.house": Date.parse("2026-10-03T00:00:00Z"),
+      "sensor.export": Date.parse("2026-10-05T00:00:00Z"),
+    };
+    const el = await mount();
+    cardChip(el)?.click();
+    await settle(el);
+    cardChip(el)?.click();
+    await settle(el);
+    const d = await open(el, "grid");
+    const late = text(d.shadowRoot?.querySelector(".late"));
+    expect(late).toMatch(/dort Bezug [\d.,]+ kWh, Einspeisung [\d.,]+ kWh/);
+  });
+
+  it("a late house: grey bars filled in from neighbours are paler (DF-3, EM-11)", async () => {
+    firstRow = { "sensor.house": Date.parse("2026-10-05T00:00:00Z") };
+    const day = Date.parse("2026-10-02T00:00:00Z");
+    holes = { "sensor.import": (t) => t >= day && t < day + 24 * H };
+    const el = await mount();
+    cardChip(el)?.click();
+    await settle(el);
+    cardChip(el)?.click();
+    await settle(el);
+    const d = await open(el, "grid");
+    const grey = chart(d)?.data.find((s) => s.name === "Bezug · gemessen, nicht im Wert der Karte");
+    const second = grey?.data[1] as unknown as { itemStyle?: { opacity?: number } };
+    expect(second?.itemStyle?.opacity).toBe(0.45);
+    const first = grey?.data[0] as unknown;
+    expect(Array.isArray(first)).toBe(true);
+  });
+
+  it("a late house: a consumer's window from its own start, grey before (DF-3)", async () => {
+    firstRow = { "sensor.house": Date.parse("2026-10-05T00:00:00Z") };
+    const el = await mount({ ...CONFIG, consumers: [{ entity: "sensor.c1", name: "Eins" }] });
+    cardChip(el)?.click();
+    await settle(el);
+    cardChip(el)?.click();
+    await settle(el);
+    let params: unknown;
+    el.addEventListener("show-dialog", (ev) => {
+      params = (ev as CustomEvent).detail.dialogParams;
+    });
+    el.shadowRoot?.querySelector<HTMLElement>('.row[data-key="sensor.c1"] .row-hit')?.click();
+    const d = document.createElement(DETAIL_NAME) as Dialog;
+    document.body.appendChild(d);
+    await d.showDialog(params);
+    await settle(d);
+    const names = chart(d)?.data.map((s) => s.name);
+    expect(names).toEqual(["Eins", "Eins · gemessen, nicht im Wert der Karte"]);
+    const late = text(d.shadowRoot?.querySelector(".late"));
+    expect(late).toContain("ab 5.10.");
+    // 200 W from the 1st: 4.8 kWh a day, four days before the card's start.
+    const sum = text(d.shadowRoot?.querySelector(".sum b"));
+    const row = Number.parseFloat(late.replace(/.*dort ([\d.,]+) kWh.*/, "$1").replace(",", "."));
+    expect(Number.parseFloat(sum.replace(",", "."))).toBeCloseTo(row + 19.2, 1);
+  });
+
+  it("a signed grid: the window's warning per half, the worse counts (DF-3, EM-11)", async () => {
+    firstRow = { "sensor.house": Date.parse("2026-10-05T00:00:00Z") };
+    // Two days missing before the card's start: filled in from neighbours.
+    const from = Date.parse("2026-10-02T00:00:00Z");
+    holes = { "sensor.gridnet": (t) => t >= from && t < from + 48 * H };
+    const el = await mount({
+      ...CONFIG,
+      entities: { ...CONFIG.entities, grid: "sensor.gridnet" },
+    });
+    cardChip(el)?.click();
+    await settle(el);
+    cardChip(el)?.click();
+    await settle(el);
+    const d = await open(el, "grid");
+    // 48 of about 444 hours filled: over 10 % for each half - not half that
+    // for both together.
+    const sum = d.shadowRoot?.querySelector(".sums .sum");
+    expect(sum?.className).toContain("warn2");
+  });
+
+  it("a late import: the hint names the direction that set the start (EM-9)", async () => {
+    firstRow = { "sensor.import": Date.parse("2026-10-05T00:00:00Z") };
+    const el = await mount();
+    cardChip(el)?.click();
+    await settle(el);
+    cardChip(el)?.click();
+    await settle(el);
+    const d = await open(el, "solar");
+    expect(text(d.shadowRoot?.querySelector(".late"))).toContain("weil Bezug erst ab dann");
+  });
+
+  it("a signed grid and battery: the hint names both halves of the card (DF-3)", async () => {
+    firstRow = { "sensor.house": Date.parse("2026-10-05T00:00:00Z") };
+    const el = await mount({
+      ...CONFIG,
+      entities: { ...CONFIG.entities, grid: "sensor.gridnet", battery: "sensor.batnet" },
+    });
+    cardChip(el)?.click();
+    await settle(el);
+    cardChip(el)?.click();
+    await settle(el);
+    const grid = text((await open(el, "grid")).shadowRoot?.querySelector(".late"));
+    expect(grid).toMatch(/dort Bezug [\d.,]+ kWh, Einspeisung [\d.,]+ kWh/);
+    const battery = text((await open(el, "battery")).shadowRoot?.querySelector(".late"));
+    expect(battery).toMatch(/dort Entladen [\d.,]+ kWh, Laden [\d.,]+ kWh/);
+    expect(battery).not.toContain("—");
+  });
+
+  it("a house that is a consumer too: the house window as always (DF-3)", async () => {
+    firstRow = { "sensor.import": Date.parse("2026-10-05T00:00:00Z") };
+    const el = await mount({ ...CONFIG, consumers: [{ entity: "sensor.house", name: "Haus" }] });
+    cardChip(el)?.click();
+    await settle(el);
+    cardChip(el)?.click();
+    await settle(el);
+    const d = await open(el, "house");
+    expect(chart(d)?.data.map((s) => s.name)).toEqual(["Haus"]);
+    expect(text(d.shadowRoot?.querySelector(".late"))).not.toContain("grauen");
   });
 });

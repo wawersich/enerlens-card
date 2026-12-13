@@ -271,9 +271,9 @@ describe("gaps (EM-10)", () => {
     // Dark the evening before, the first hour of the period has no row.
     q.hourly.pv = hours(T0 - 24 * H, [...Array(24).fill(0), null, 0, 0]);
     expect(integrateEnergy(q).main.solar?.filledShare).toBe(0);
-    // Bright before (a period starting at noon): a real gap.
-    q.hourly.pv = hours(T0 - 24 * H, [...Array(23).fill(0), 2000, null, 0, 0]);
-    q.hourly.exp = hours(T0 - 24 * H, [...Array(23).fill(0), 2000, null, 0, 0]);
+    // Bright before (a period starting at noon, sunny the day before too): a real gap.
+    q.hourly.pv = hours(T0 - 24 * H, [2000, ...Array(22).fill(0), 2000, null, 0, 0]);
+    q.hourly.exp = hours(T0 - 24 * H, [2000, ...Array(22).fill(0), 2000, null, 0, 0]);
     expect(integrateEnergy(q).main.solar?.filledShare).toBeCloseTo(1 / 3);
   });
 
@@ -294,8 +294,8 @@ describe("consumers (EM-12)", () => {
     q.hourly.new = hours(T0 + 2 * H, [100]);
     const r = integrateEnergy(q);
     expect(r.from).toBe(T0);
-    expect(r.consumers.heat).toEqual({ wh: 600, filledShare: 0 });
-    expect(r.consumers.new).toEqual({ wh: 100, filledShare: 0, since: T0 + 2 * H });
+    expect(r.consumers.heat).toMatchObject({ wh: 600, filledShare: 0 });
+    expect(r.consumers.new).toMatchObject({ wh: 100, filledShare: 0, since: T0 + 2 * H });
     expect(r.consumers.none).toBeNull();
   });
 

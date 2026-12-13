@@ -44,6 +44,7 @@ function configOf(
 ): Config {
   return {
     layout: "cross",
+    debug: { cacheReset: false },
     solarSources: [],
     sources: {
       solar: single("sensor.solar"),

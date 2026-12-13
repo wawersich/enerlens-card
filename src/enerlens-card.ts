@@ -29,7 +29,19 @@ import { flowDesign, loadLiveDesigns } from "./designs";
 import { CARD_GONE, CARD_GONE_MS } from "./detail-dialog";
 import { periodStart } from "./energy";
 import {
+  CACHE_TIMES,
+  cacheClearing,
+  clearCache,
+  enqueue,
+  isLong,
+  prepare,
+  refreshOne,
+  register,
+  unregister,
+} from "./energy-cache";
+import {
   type EnergyView,
+  cacheSetup,
   energyChipLabel,
   energyConfig,
   energyKey,
@@ -126,6 +138,10 @@ const DETAIL_RANGE_KEY = "detail-range";
 const ENERGY_REFRESH_MS = 5 * 60_000;
 /** After a failed request, the next one comes this much sooner. */
 const ENERGY_RETRY_MS = 30_000;
+/** In the editor preview a long period waits until typing rests this long (EM-14). */
+const PREVIEW_REST_MS = 2_000;
+/** Background fill turns per run: the months of the span and some to spare (EM-20). */
+const MAX_FILL_TURNS = 16;
 /** The fan stops following the rows after this long, should a glide never end. */
 const FAN_FOLLOW_MAX_MS = GLIDE_MS + 400;
 
@@ -347,10 +363,25 @@ class EnerLensCard extends LitElement {
   private _energyPeriod: EnergyPeriod | null = null;
   /** Set by a tap on the chip; the editor preview loads only then (EM-14). */
   private _energyChosen = false;
+  /** The background work of the day cache (EM-20, EM-21). */
+  private _cacheTimer?: ReturnType<typeof setInterval>;
+  /** The start of the background fill, on time rather than on the next check (EM-20). */
+  private _startTimer?: ReturnType<typeof setTimeout>;
+  /** What the page's cache knows this card by (EM-20). */
+  private _cacheKey?: string;
+  /** The preview's wait for typing to rest (EM-14). */
+  private _restTimer?: ReturnType<typeof setTimeout>;
+  /** When this card was first seen with a long period on offer. */
+  private _cacheSeen = 0;
+  private _cacheBusy = false;
+  private _cacheFailures = 0;
+  private _cacheRetryAt = 0;
   /** Fetched periods, kept while the entities stay the same. */
   private _energyViews = new Map<EnergyPeriod, EnergyView>();
   /** What the views were fetched for; a change empties them. */
   private _energyKey = "";
+  /** When the figures' configuration last changed - typing in the editor (EM-14). */
+  private _energyKeyAt = 0;
   /** Last request per period and the start it was for - one at a time, then every 5 min. */
   private _energyAsked = new Map<EnergyPeriod, { at: number; start: number; open: boolean }>();
   /** A period tapped to but not fetched yet; the card shows it once it is (EM-16).
@@ -373,7 +404,12 @@ class EnerLensCard extends LitElement {
     if (!this._energyPeriod || this._example) return null;
     // Without power on offer there is nothing else to show, preview or not (QB-2).
     const power = this._config?.view.power !== false;
-    if ((this as unknown as { preview?: boolean }).preview && !this._energyChosen && power) {
+    // Year and 365 days load in the preview only on a tap, never by themselves (EM-14).
+    if (
+      (this as unknown as { preview?: boolean }).preview &&
+      !this._energyChosen &&
+      (power || isLong(this._energyPeriod))
+    ) {
       return null;
     }
     return this._energyPeriod;
@@ -598,6 +634,104 @@ class EnerLensCard extends LitElement {
     return load(this._memKey(DETAIL_RANGE_KEY));
   }
 
+  /**
+   * Fills the day cache in the background once a card offering Year or 365
+   * days has shown for ten seconds, then computes one day again every five
+   * minutes - not in the editor preview, not on a hidden page (EM-20, EM-21).
+   */
+  private _maintainCache(): void {
+    const hass = this._hass;
+    const config = this._config;
+    if (!hass || !config || this._example || isPreview(this)) return;
+    if (!config.view.energyPeriods.some(isLong)) return;
+    const now = Date.now();
+    // Known to the page from the start - the fill of the first card takes
+    // the consumers of all along (EM-20).
+    const setup = cacheSetup(hass, config, false);
+    const key = register(setup, now);
+    if (this._cacheKey !== undefined && this._cacheKey !== key) unregister(this._cacheKey);
+    this._cacheKey = key;
+    if (typeof document !== "undefined" && document.hidden) return;
+    if (this._cacheSeen === 0) this._cacheSeen = now;
+    if (now - this._cacheSeen < CACHE_TIMES.startMs || now < this._cacheRetryAt) return;
+    if (this._cacheBusy) return;
+    this._cacheBusy = true;
+    // Gone, hidden or replaced: the fill stops and goes on at a later check.
+    const away = () =>
+      this._config !== config ||
+      !this.isConnected ||
+      (typeof document !== "undefined" && document.hidden);
+    const run = async () => {
+      // One month per turn in the queue, the pause outside it: a tap on Year
+      // waits for one month at most, never for the whole fill (EM-20). The
+      // time it runs, not the time it was queued. A bounded number of turns
+      // per run - the next check goes on.
+      let turns = 0;
+      while (
+        await enqueue(() => prepare(setup, Date.now(), undefined, false, undefined, false, 1))
+      ) {
+        if (away() || ++turns >= MAX_FILL_TURNS) return;
+        await new Promise((r) => setTimeout(r, CACHE_TIMES.pauseMs));
+      }
+      if (away()) return;
+      await enqueue(() => refreshOne(setup, Date.now()));
+    };
+    run()
+      .then(() => {
+        this._cacheFailures = 0;
+      })
+      .catch((error) => {
+        // Half a minute from the failure, then twice as long each time, at
+        // most ten minutes.
+        console.warn(error);
+        this._cacheFailures++;
+        this._cacheRetryAt =
+          Date.now() +
+          Math.min(CACHE_TIMES.retryMs * 2 ** (this._cacheFailures - 1), CACHE_TIMES.retryMaxMs);
+      })
+      .finally(() => {
+        this._cacheBusy = false;
+      });
+  }
+
+  /**
+   * The development cards' button that clears the energy cache: with
+   * `debug.cache_reset` and Year or 365 days on offer; never in the preview
+   * or the example, never before the first hass (QB-16).
+   */
+  private _cacheResetButton(config: Config): { busy: boolean; onClick: () => void } | undefined {
+    if (!this._hass || this._example || isPreview(this)) return undefined;
+    if (!config.debug.cacheReset || !config.view.energyPeriods.some(isLong)) return undefined;
+    return { busy: cacheClearing(), onClick: () => this._clearCache() };
+  }
+
+  /** Clears the cache once for the page; every card is locked meanwhile (QB-16). */
+  private _clearCache(): void {
+    if (cacheClearing()) return;
+    const done = clearCache();
+    for (const card of LIVE) card.requestUpdate();
+    done
+      .catch((error) => console.warn(error))
+      .finally(() => {
+        const now = Date.now();
+        for (const card of LIVE) card._afterCacheCleared(now);
+      });
+  }
+
+  /**
+   * After the cache was cleared: a long period shown is fetched anew like a
+   * tap - its figures stay until then (EM-16) - and the background fill starts
+   * at once, without its ten seconds or a pending retry (QB-16).
+   */
+  private _afterCacheCleared(now: number): void {
+    this._cacheSeen = now - CACHE_TIMES.startMs;
+    this._cacheRetryAt = 0;
+    this._cacheFailures = 0;
+    if (this._period && isLong(this._period)) this._ensureEnergy(this._period, true);
+    this._maintainCache();
+    this.requestUpdate();
+  }
+
   /** Remembers a range picked in the detail window (DF-4, like V-11). */
   keepDetailRange(range: string): void {
     if (this._config?.view.remember && !isPreview(this)) {
@@ -618,13 +752,20 @@ class EnerLensCard extends LitElement {
     const view = this._energyViews.get(period);
     if (
       view?.detail &&
+      !view.detail.earlyPending &&
       this._fresh(period, hass, now) &&
-      now - view.fetchedAt < ENERGY_REFRESH_MS
+      (view.final || now - view.fetchedAt < ENERGY_REFRESH_MS)
     ) {
       return view;
     }
     const key = this._energyKey;
-    const fresh = await fetchEnergy(hass, config, period, now);
+    // The window shows each sensor from its own start: those days now (DF-3).
+    const fresh = await fetchEnergy(hass, config, period, now, undefined, {
+      preview: isPreview(this),
+      early: true,
+      // A configuration replaced meanwhile (typing in the editor): not filled any more.
+      stale: () => this._staleFetch(key),
+    });
     if (key === this._energyKey) {
       this._energyViews.set(period, fresh);
       if (this._period === period && this._hass && this._config) {
@@ -633,6 +774,15 @@ class EnerLensCard extends LitElement {
       }
     }
     return fresh;
+  }
+
+  /**
+   * Whether a long fetch started for `key` is not needed any more: the
+   * configuration was replaced, or - the editor preview - the card left the
+   * page, as the editor drops its preview at every keystroke (EM-14).
+   */
+  private _staleFetch(key: string): boolean {
+    return key !== this._energyKey || (isPreview(this) && !this.isConnected);
   }
 
   /** A fetched view of the period that is running now. */
@@ -662,11 +812,29 @@ class EnerLensCard extends LitElement {
     const asked = this._energyAsked.get(period);
     // A tap asks again after a failed try at once - only not twice at a time.
     if (asked?.open) return;
+    // A closed period written past its end changes no more (EM-17).
+    const shown = this._energyViews.get(period);
+    if (shown?.final && shown.start === start) return;
     if (!tapped && asked && asked.start === start && now - asked.at < ENERGY_REFRESH_MS) return;
+    // The preview waits until typing rests for two seconds before it fills
+    // a year anew (EM-14).
+    if (isLong(period) && isPreview(this) && now - this._energyKeyAt < PREVIEW_REST_MS) {
+      // One timer at a time, gone with the card.
+      if (this._restTimer === undefined) {
+        this._restTimer = setTimeout(() => {
+          this._restTimer = undefined;
+          if (this.isConnected) this._ensureEnergy(wanted, tapped);
+        }, PREVIEW_REST_MS);
+      }
+      return;
+    }
     const ask = { at: now, start, open: true };
     this._energyAsked.set(period, ask);
     const key = this._energyKey;
-    fetchEnergy(hass, config, period, now)
+    fetchEnergy(hass, config, period, now, undefined, {
+      preview: isPreview(this),
+      stale: () => this._staleFetch(key),
+    })
       .then((view) => {
         ask.open = false;
         // A configuration with other entities came meanwhile: its own fetch follows.
@@ -1332,6 +1500,7 @@ class EnerLensCard extends LitElement {
     const key = energyKey(this._config);
     if (key !== this._energyKey) {
       this._energyKey = key;
+      this._energyKeyAt = Date.now();
       this._energyViews.clear();
       this._energyAsked.clear();
       this._energyPending = undefined;
@@ -1387,6 +1556,16 @@ class EnerLensCard extends LitElement {
     super.connectedCallback();
     // The history lines look for news every half minute; a fetch only when due (LZ-18).
     this._linesTimer ??= setInterval(() => this._ensureLines(), 30_000);
+    // The day cache behind Year and 365 days fills and refreshes in the background (EM-20, EM-21).
+    this._cacheTimer ??= setInterval(() => this._maintainCache(), 15_000);
+    // Ten seconds after it appeared, not up to a check later (EM-20).
+    if (this._cacheSeen === 0) this._cacheSeen = Date.now();
+    this._startTimer ??= setTimeout(() => {
+      this._startTimer = undefined;
+      this._maintainCache();
+    }, CACHE_TIMES.startMs + 100);
+    // Registered with the page at once, the fill waits (EM-20).
+    this._maintainCache();
     LIVE.add(this);
     // Text keeps a minimum size in CSS pixels while the drawing scales, so the
     // card stays legible on a phone (REQ K-12).
@@ -2616,6 +2795,14 @@ class EnerLensCard extends LitElement {
     super.disconnectedCallback();
     if (this._linesTimer !== undefined) clearInterval(this._linesTimer);
     this._linesTimer = undefined;
+    if (this._cacheTimer !== undefined) clearInterval(this._cacheTimer);
+    this._cacheTimer = undefined;
+    if (this._startTimer !== undefined) clearTimeout(this._startTimer);
+    this._startTimer = undefined;
+    if (this._cacheKey !== undefined) unregister(this._cacheKey);
+    this._cacheKey = undefined;
+    if (this._restTimer !== undefined) clearTimeout(this._restTimer);
+    this._restTimer = undefined;
     // A detail window of this card closes with it (DF-2) - unless the card
     // only moved: a masonry view takes cards out and puts them back when its
     // columns change, e.g. when a phone is turned.
@@ -2753,6 +2940,7 @@ class EnerLensCard extends LitElement {
             () => this._toggleShowAll(),
             this._energyChip(this._hass, this._config),
             this._pvScaleChip(this._hass, this._config),
+            this._cacheResetButton(this._config),
           )}
           ${this._outage === true ? renderOutageBanner(this._hass) : nothing}
           ${this._example ? renderExampleBanner(this._hass) : nothing}

@@ -30,15 +30,21 @@
     "average": "Ø {minutes} min",
     "off_in_period": "Mittelwerte gibt es nur in der kW-Ansicht",
     "since": "seit {time}",
-    "chip": "Ansicht: {mode}, weiter zu {next}"
+    "chip": "Ansicht: {mode}, weiter zu {next}",
+    "cache_reset": "Energie-Cache löschen"
   },
   "energy": {
     "today": "Heute",
+    "yesterday": "Gestern",
     "24h": "24 h",
     "week": "Woche",
+    "last_week": "Letzte Woche",
     "7d": "7 Tage",
     "month": "Monat",
+    "last_month": "Letzter Monat",
     "30d": "30 Tage",
+    "year": "Jahr",
+    "365d": "365 Tage",
     "from": "{period} ab {date}",
     "chip": "Energie: {mode}, weiter zu {next}",
     "filled": "{percent} der Zeit aus Nachbarwerten ergänzt",
@@ -46,6 +52,8 @@
     "none": "Keine Statistik",
     "rest": "Enthält ergänzte, spätere oder fehlende Verbraucherwerte",
     "late": "Statistik erst ab {date}, der Zeitraum zählt ab dann",
+    "early": "Die Karte zählt erst ab {date}, weil {sensor} erst ab dann Statistik hat; nur so geht die Bilanz auf. Die grauen Balken davor sind gemessen, aber nicht im Wert der Karte (dort {values}).",
+    "early_plain": "Die Karte zählt erst ab {date}, weil {sensor} erst ab dann Statistik hat; nur so geht die Bilanz auf. Die grauen Balken davor sind gemessen, aber nicht im Wert der Karte.",
     "no_statistics": "Energie-Modus: Nicht alle Hauptsensoren (PV, Netz, Batterie, Haus) haben eine Langzeitstatistik; die Karte bleibt bei der Leistung.",
     "fixed": "Energie: {period}"
   },
@@ -139,11 +147,16 @@
     "avg_long_minutes": "Langes Fenster (Minuten)",
     "energy_periods": "Verfügbare Werte",
     "energy_today": "Heute",
+    "energy_yesterday": "Gestern",
     "energy_24h": "24 h",
     "energy_week": "Woche",
+    "energy_last_week": "Letzte Woche",
     "energy_7d": "7 Tage",
     "energy_month": "Monat",
+    "energy_last_month": "Letzter Monat",
     "energy_30d": "30 Tage",
+    "energy_year": "Jahr",
+    "energy_365d": "365 Tage",
     "flow": "Flüsse",
     "inactive_lines": "Linien ohne Fluss",
     "lines_show": "Anzeigen",
@@ -394,7 +407,7 @@
     "line_width": "100 % sind 3 px für die Verbindungen und 2 px für die Linien zur Liste, auf einer Karte mit großen Knoten. Kleinere Karten nehmen von sich aus etwas dünnere Linien. Standard: 100 %.",
     "avg_short_minutes": "Zeitraum für den kurzen Mittelwert. Standard: 2.",
     "avg_long_minutes": "Zeitraum für den langen Mittelwert. Standard: 15.",
-    "energy_periods": "Was der Quick-Button anbietet: die Leistung und Energie über einen Zeitraum, berechnet aus der Statistik der Leistungssensoren. Mehrere angehakt: Jeder Tipp schaltet weiter. Einer angehakt: fest, ohne Knopf. Standard: Leistung, Heute, 24 h, Woche – aber nur, wenn PV, Netz, Batterie und Haus eine Statistik haben, sonst nur Leistung. Netz und Batterie mit zwei Sensoren zeigen beide Richtungen; mit einem Sensor mit Vorzeichen zeigt das Netz den Saldo, die Batterie keine Zahl.",
+    "energy_periods": "Was der Quick-Button anbietet: die Leistung und Energie über einen Zeitraum, berechnet aus der Statistik der Leistungssensoren. Mehrere angehakt: Jeder Tipp schaltet weiter. Einer angehakt: fest, ohne Knopf. Standard: Leistung, Heute, 24 h, Woche – aber nur, wenn PV, Netz, Batterie und Haus eine Statistik haben, sonst nur Leistung. Netz und Batterie mit zwei Sensoren zeigen beide Richtungen; mit einem Sensor mit Vorzeichen zeigt das Netz den Saldo, die Batterie keine Zahl. Jahr und 365 Tage: Die Karte lädt dafür die Tageswerte im Hintergrund und speichert sie im Browser.",
     "energy_periods_locked": "Geht nicht mit abgeleitetem Netz oder abgeleiteter Batterie.",
     "inactive_lines": "Verbindungen, auf denen gerade nichts fließt. „Ausblenden“ beruhigt das Bild nachts. Standard: Anzeigen.",
     "animation": "„Systemeinstellung folgen“ richtet sich nach „Bewegung reduzieren“ des Geräts — das steht im Betriebssystem, nicht in Home Assistant. Standard: Systemeinstellung folgen.",
@@ -524,6 +537,7 @@
     "log": "log",
     "all": "alle",
     "none": "keine",
-    "picks": "Linien wählen"
+    "picks": "Linien wählen",
+    "early_bar": "gemessen, nicht im Wert der Karte"
   }
 }

@@ -2327,7 +2327,7 @@ describe("editor: energy periods (REQ EM-15)", () => {
     },
   };
 
-  it("offers power and the six periods and writes them under view, in order (QB-2)", async () => {
+  it("offers power and every period and writes them under view, in order (QB-2, EM-17)", async () => {
     const el = await mount(SPLIT);
     const field = findField(el, "energy_periods") as Field & { disabled?: boolean };
     const select = field.selector?.select as { multiple: boolean; options: { value: string }[] };
@@ -2335,11 +2335,16 @@ describe("editor: energy periods (REQ EM-15)", () => {
     expect(select.options.map((o) => o.value)).toEqual([
       "power",
       "today",
+      "yesterday",
       "24h",
       "week",
+      "last_week",
       "7d",
       "month",
+      "last_month",
       "30d",
+      "year",
+      "365d",
     ]);
     expect(field.disabled).toBeFalsy();
     const saved = await change(el, { energy_periods: ["month", "today"] });
@@ -2641,6 +2646,22 @@ describe("editor: a memory id per card (REQ V-12)", () => {
     expect(seen).toHaveLength(1);
     expect(seen[0].memory_id).toBeTruthy();
     expect(seen[0].view).toEqual({ modes: ["current"], energy_periods: ["power"] });
+  });
+
+  it("keeps the undocumented debug block through its own steps and a change (QB-16)", async () => {
+    const { el, seen } = await open({
+      ...BASE,
+      view: { show_selector: false },
+      debug: { cache_reset: "on" },
+    } as RawConfig);
+    expect(seen).toHaveLength(1);
+    expect((seen[0] as Record<string, unknown>).debug).toEqual({ cache_reset: "on" });
+    expect(findField(el, "debug")).toBeUndefined();
+    expect(findField(el, "cache_reset")).toBeUndefined();
+    el.setConfig(seen[0]);
+    await el.updateComplete;
+    const saved = await change(el, { title: "Energie" });
+    expect((saved as Record<string, unknown>).debug).toEqual({ cache_reset: "on" });
   });
 
   it("keeps an id as it is, a name of one's own too, and shows no field for it", async () => {

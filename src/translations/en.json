@@ -30,15 +30,21 @@
     "average": "Ø {minutes} min",
     "off_in_period": "Averages only apply to the kW view",
     "since": "since {time}",
-    "chip": "View: {mode}, next: {next}"
+    "chip": "View: {mode}, next: {next}",
+    "cache_reset": "Clear energy cache"
   },
   "energy": {
     "today": "Today",
+    "yesterday": "Yesterday",
     "24h": "24 h",
     "week": "Week",
+    "last_week": "Last week",
     "7d": "7 days",
     "month": "Month",
+    "last_month": "Last month",
     "30d": "30 days",
+    "year": "Year",
+    "365d": "365 days",
     "from": "{period} from {date}",
     "chip": "Energy: {mode}, next: {next}",
     "filled": "{percent} of the time filled in from neighbouring values",
@@ -46,6 +52,8 @@
     "none": "No statistics",
     "rest": "Includes filled-in, later or missing consumer values",
     "late": "Statistics only from {date}; the period counts from then",
+    "early": "The card counts only from {date}, as {sensor} has statistics only from then; only so does the balance add up. The grey bars before are measured but not in the card's figure (there {values}).",
+    "early_plain": "The card counts only from {date}, as {sensor} has statistics only from then; only so does the balance add up. The grey bars before are measured but not in the card's figure.",
     "no_statistics": "Energy mode: not every main sensor (solar, grid, battery, house) has long-term statistics; the card stays with power.",
     "fixed": "Energy: {period}"
   },
@@ -139,11 +147,16 @@
     "avg_long_minutes": "Long window (minutes)",
     "energy_periods": "Available values",
     "energy_today": "Today",
+    "energy_yesterday": "Yesterday",
     "energy_24h": "24 h",
     "energy_week": "Week",
+    "energy_last_week": "Last week",
     "energy_7d": "7 days",
     "energy_month": "Month",
+    "energy_last_month": "Last month",
     "energy_30d": "30 days",
+    "energy_year": "Year",
+    "energy_365d": "365 days",
     "flow": "Flows",
     "inactive_lines": "Lines without flow",
     "lines_show": "Show",
@@ -394,7 +407,7 @@
     "line_width": "100 % is 3 px for the connections and 2 px for the lines to the list on a card with large nodes. Smaller cards take somewhat thinner lines on their own. Default: 100 %.",
     "avg_short_minutes": "Window for the short average. Default: 2.",
     "avg_long_minutes": "Window for the long average. Default: 15.",
-    "energy_periods": "What the quick button offers: power, and energy over a period worked out from the statistics of the power sensors. Several ticked: each tap steps on. One ticked: fixed, no button. Default: power, today, 24 h, week – but only when solar, grid, battery and house have statistics, otherwise power alone. Grid and battery with two sensors show both directions; with one signed sensor the grid shows its balance and the battery no figure.",
+    "energy_periods": "What the quick button offers: power, and energy over a period worked out from the statistics of the power sensors. Several ticked: each tap steps on. One ticked: fixed, no button. Default: power, today, 24 h, week – but only when solar, grid, battery and house have statistics, otherwise power alone. Grid and battery with two sensors show both directions; with one signed sensor the grid shows its balance and the battery no figure. Year and 365 days: the card loads the daily figures for them in the background and keeps them in the browser.",
     "energy_periods_locked": "Not available with a derived grid or battery.",
     "inactive_lines": "Connections with nothing flowing on them. \"Hide\" calms the picture at night. Default: show.",
     "animation": "\"Follow system setting\" respects the device's reduce-motion preference - that lives in the operating system, not in Home Assistant. Default: follow system setting.",
@@ -524,6 +537,7 @@
     "log": "log",
     "all": "all",
     "none": "none",
-    "picks": "Pick lines"
+    "picks": "Pick lines",
+    "early_bar": "measured, not in the card's figure"
   }
 }

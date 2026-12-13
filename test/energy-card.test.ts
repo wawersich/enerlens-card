@@ -514,6 +514,219 @@ describe("energy mode on the card (REQ 2.15)", () => {
     warn.mockRestore();
   });
 
+  it("registers every card with Year at page start, and forgets it when it leaves (EM-20)", async () => {
+    const { resetCacheForTests, testing } = await import("../src/energy-cache");
+    resetCacheForTests();
+    const year = (entity: string) => ({
+      ...CONFIG,
+      consumers: [{ entity }],
+      view: { energy_periods: ["power", "today", "year"] },
+    });
+    const cards = [
+      await mount(year("sensor.heat")),
+      await mount(year("sensor.nostat")),
+      await mount(year("sensor.gridnet")),
+    ];
+    // Long before the fill starts, all three are known to the page.
+    expect(testing.active.size).toBe(3);
+    cards[1].el.remove();
+    expect(testing.active.size).toBe(2);
+    document.body.innerHTML = "";
+  });
+
+  it("lets a long fetch of a preview that left the page stop, not one of the dashboard (EM-14)", async () => {
+    const year = { ...CONFIG, view: { energy_periods: ["power", "today", "year"] } };
+    const stale = (el: Card) => {
+      const c = el as unknown as { _staleFetch(key: string): boolean; _energyKey: string };
+      return c._staleFetch(c._energyKey);
+    };
+    const preview = await mount(year, true);
+    expect(stale(preview.el)).toBe(false);
+    preview.el.remove();
+    expect(stale(preview.el)).toBe(true);
+    document.body.innerHTML = "";
+    const card = await mount(year);
+    card.el.remove();
+    expect(stale(card.el)).toBe(false);
+    document.body.innerHTML = "";
+  });
+
+  it("stops the background fill when the card leaves the page (EM-20)", async () => {
+    const { resetCacheForTests } = await import("../src/energy-cache");
+    resetCacheForTests();
+    const maintain = (el: Card) => (el as unknown as { _maintainCache(): void })._maintainCache();
+    const hours = (asked: Record<string, unknown>[]) =>
+      asked.filter((m) => m.type === "recorder/statistics_during_period" && m.period === "hour")
+        .length;
+    const year = { ...CONFIG, view: { energy_periods: ["power", "today", "year"] } };
+    const { el, asked } = await mount(year);
+    vi.setSystemTime(NOW + 11_000);
+    maintain(el);
+    await new Promise((r) => setTimeout(r, 100));
+    el.remove();
+    const left = hours(asked);
+    // A month a second while it runs: three more seconds, one more month at most.
+    await new Promise((r) => setTimeout(r, 3_000));
+    expect(hours(asked) - left).toBeLessThanOrEqual(1);
+    vi.setSystemTime(NOW);
+    document.body.innerHTML = "";
+  });
+
+  it("starts the background fill ten seconds after the card appeared, not later (EM-20)", async () => {
+    const { resetCacheForTests } = await import("../src/energy-cache");
+    resetCacheForTests();
+    const maintain = (el: Card) => (el as unknown as { _maintainCache(): void })._maintainCache();
+    const stats = (asked: Record<string, unknown>[]) =>
+      asked.filter((m) => m.type === "recorder/statistics_during_period").length;
+    const year = { ...CONFIG, view: { energy_periods: ["power", "today", "year"] } };
+    const { el, asked } = await mount(year);
+    // A timer of its own for the start, not only the slower check.
+    expect((el as unknown as { _startTimer?: unknown })._startTimer).toBeDefined();
+    vi.setSystemTime(NOW + 9_000);
+    maintain(el);
+    await settle(el);
+    expect(stats(asked)).toBe(0);
+    vi.setSystemTime(NOW + 10_500);
+    maintain(el);
+    await settle(el);
+    await new Promise((r) => setTimeout(r, 50));
+    expect(stats(asked)).toBeGreaterThan(0);
+    vi.setSystemTime(NOW);
+    document.body.innerHTML = "";
+  });
+
+  it("fills the day cache in the background only with Year on offer, after its start time, never in the preview (EM-20)", async () => {
+    const { resetCacheForTests } = await import("../src/energy-cache");
+    resetCacheForTests();
+    const maintain = (el: Card) => (el as unknown as { _maintainCache(): void })._maintainCache();
+    const stats = (asked: Record<string, unknown>[]) =>
+      asked.filter((m) => m.type === "recorder/statistics_during_period").length;
+    const year = { ...CONFIG, view: { energy_periods: ["power", "today", "year"] } };
+    const { el, asked } = await mount(year);
+    maintain(el);
+    await settle(el);
+    expect(stats(asked)).toBe(0);
+    vi.setSystemTime(NOW + 31_000);
+    maintain(el);
+    await settle(el);
+    await new Promise((r) => setTimeout(r, 50));
+    expect(stats(asked)).toBeGreaterThan(0);
+    vi.setSystemTime(NOW);
+    document.body.innerHTML = "";
+    // Without Year or 365 days: never.
+    const plain = await mount();
+    maintain(plain.el);
+    vi.setSystemTime(NOW + 31_000);
+    maintain(plain.el);
+    await settle(plain.el);
+    expect(stats(plain.asked)).toBe(0);
+    vi.setSystemTime(NOW);
+    document.body.innerHTML = "";
+    // The editor preview: never by itself.
+    const preview = await mount(year, true);
+    maintain(preview.el);
+    vi.setSystemTime(NOW + 31_000);
+    maintain(preview.el);
+    await settle(preview.el);
+    expect(stats(preview.asked)).toBe(0);
+    vi.setSystemTime(NOW);
+  });
+
+  it("shows the cache button only with the switch, a long period, outside the preview (QB-16)", async () => {
+    const button = (el: Card) => el.shadowRoot?.querySelector<HTMLButtonElement>(".cache-reset");
+    const year = { ...CONFIG, view: { energy_periods: ["power", "today", "year"] } };
+    const on = { ...year, debug: { cache_reset: "on" } };
+    const shown = await mount(on);
+    const b = button(shown.el);
+    expect(b).toBeTruthy();
+    expect(b?.getAttribute("aria-label")).toBe("Energie-Cache löschen");
+    expect(b?.getAttribute("title")).toBe("Energie-Cache löschen");
+    expect(b?.hasAttribute("aria-pressed")).toBe(false);
+    document.body.innerHTML = "";
+    // No switch, no long period, the preview: none.
+    expect(button((await mount(year)).el)).toBeFalsy();
+    document.body.innerHTML = "";
+    expect(button((await mount({ ...CONFIG, debug: { cache_reset: true } })).el)).toBeFalsy();
+    document.body.innerHTML = "";
+    expect(button((await mount(on, true)).el)).toBeFalsy();
+    document.body.innerHTML = "";
+    // A fixed year has no other quick button - the cache button still shows.
+    const fixed = await mount({ ...on, view: { energy_periods: ["year"] } });
+    expect(button(fixed.el)).toBeTruthy();
+  });
+
+  it("shows the cache button greyed out while it clears (QB-16)", async () => {
+    const { styles } = await import("../src/styles");
+    const text = styles.cssText.replace(/\s+/g, " ");
+    expect(text).toMatch(/\.cache-reset:disabled \{[^}]*opacity: 0\.5;[^}]*cursor: default;/);
+  });
+
+  it(
+    "clears the cache on a tap and fetches the year shown anew, keeping its figures (QB-16)",
+    { timeout: 60_000 },
+    async () => {
+      const { resetCacheForTests, testing } = await import("../src/energy-cache");
+      resetCacheForTests();
+      const info = vi.spyOn(console, "info").mockImplementation(() => undefined);
+      // No IndexedDB here: the page alone is cleared, and the console says so.
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+      const said = () =>
+        [...info.mock.calls, ...warn.mock.calls].some((c) =>
+          String(c[0]).includes("energy cache cleared"),
+        );
+      const on = {
+        ...CONFIG,
+        view: { energy_periods: ["power", "year"] },
+        debug: { cache_reset: "on" },
+      };
+      const { el, asked } = await mount(on);
+      await tap(el);
+      for (let i = 0; i < 40 && !label(el)?.startsWith("Jahr"); i++) await settle(el);
+      for (let i = 0; i < 400 && !text(node(el, "solar")).includes("kWh"); i++) await settle(el);
+      const before = text(node(el, "solar"));
+      expect(before).toContain("kWh");
+      expect(testing.memory.size).toBeGreaterThan(0);
+      const stats = () =>
+        asked.filter((m) => m.type === "recorder/statistics_during_period").length;
+      const count = stats();
+      const button = el.shadowRoot?.querySelector<HTMLButtonElement>(".cache-reset");
+      button?.click();
+      await el.updateComplete;
+      // Locked while it clears.
+      expect(el.shadowRoot?.querySelector(".cache-reset")?.hasAttribute("disabled")).toBe(true);
+      expect(el.shadowRoot?.querySelector(".cache-reset")?.getAttribute("aria-busy")).toBe("true");
+      // The figures stay meanwhile (EM-16).
+      expect(text(node(el, "solar"))).toBe(before);
+      for (let i = 0; i < 60 && stats() === count; i++) await settle(el);
+      for (let i = 0; i < 20; i++) await settle(el);
+      expect(said()).toBe(true);
+      expect(stats()).toBeGreaterThan(count);
+      expect(text(node(el, "solar"))).toContain("kWh");
+      expect(el.shadowRoot?.querySelector(".cache-reset")?.hasAttribute("disabled")).toBe(false);
+      info.mockRestore();
+      warn.mockRestore();
+    },
+  );
+
+  it("asks for a closed period no more once it is written past its end (EM-17)", async () => {
+    // Wednesday: last week ended on Monday, Tuesday is written as well.
+    vi.setSystemTime(Date.parse("2026-10-21T12:30:00Z"));
+    const { el, asked } = await mount({
+      ...CONFIG,
+      view: { energy_periods: ["power", "last_week"] },
+    });
+    const stats = () => asked.filter((m) => m.type === "recorder/statistics_during_period").length;
+    await tap(el);
+    expect(label(el)).toBe("Letzte Woche");
+    const once = stats();
+    expect(once).toBeGreaterThan(0);
+    vi.setSystemTime(Date.parse("2026-10-21T12:41:00Z"));
+    (el as unknown as { requestUpdate(): void }).requestUpdate();
+    await settle(el);
+    expect(stats()).toBe(once);
+    vi.setSystemTime(NOW);
+  });
+
   it("renews the day at midnight, keeping yesterday's figures only until it is there (EM-1)", async () => {
     const { el, asked } = await mount();
     await tap(el);

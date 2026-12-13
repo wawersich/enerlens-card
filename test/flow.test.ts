@@ -41,6 +41,7 @@ function model(over: Partial<Model> = {}): Model {
 function config(over: Partial<Config["flow"]> = {}): Config {
   return {
     layout: "cross",
+    debug: { cacheReset: false },
     solarSources: [],
     sources: {
       solar: { kind: "absent" },

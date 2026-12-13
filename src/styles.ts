@@ -456,6 +456,12 @@ export const styles = css`
     outline-offset: 2px;
   }
 
+  /* The cache button while it clears, for the whole page (QB-16). */
+  .cache-reset:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+
   /* One chip for the view mode (REQ V-2, issue #20). All labels share one
      grid cell, so the chip keeps the width of the longest one. */
   .mode-chip {

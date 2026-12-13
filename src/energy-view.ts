@@ -6,17 +6,21 @@
  * take as they are.
  */
 import {
+  type EarlySeries,
   type EnergyBar,
   type EnergyResult,
   type EnergyRole,
   type StatRow,
   bucketStart,
   integrateEnergy,
+  isClosed,
   isRolling,
   periodEnd,
   periodStart,
   warnTier,
 } from "./energy";
+import { type Setup, balanceKey, enqueue, fetchLong, isLong } from "./energy-cache";
+import { EarlySum, sensorPass } from "./energy-days";
 import { splitFlows } from "./flow";
 import { localize } from "./localize";
 import type {
@@ -52,21 +56,39 @@ export interface EnergyView {
   fetchedAt: number;
   /** The calendar start it was fetched for; a new day makes it stale. */
   start: number;
+  /** A closed period whose statistics are written past its end: no refresh (EM-17). */
+  final?: boolean;
   /** The detail window's bars per role, hours or days, and its time axis (DF-3). */
   detail?: {
-    step: "hour" | "day";
+    step: "hour" | "day" | "month";
     bars: Partial<Record<EnergyRole, EnergyBar[]>>;
     /** Per PV source and consumer, adding up to its figure (DF-17). */
     entityBars: Record<string, EnergyBar[]>;
     /** The period as asked for - before a late start - to its end (DF-3). */
     axisFrom: number;
     axisTo: number;
+    /**
+     * After a late start: each main sensor on its own before the card's
+     * start - measured, not in the card's figure (DF-3).
+     */
+    early?: {
+      from: number;
+      to: number;
+      roles: Partial<Record<EnergyRole, EarlySeries>>;
+      /** Per PV source of a sum (PV-2) and per consumer (DF-3). */
+      sources: Record<string, EarlySeries>;
+    };
+    /** Those values are not in the day cache yet: the window asks for them (EM-16). */
+    earlyPending?: boolean;
   };
+  /** After a late start: the main sensor that set it (EM-9). */
+  lateBy?: EnergyRole;
 }
 
-/** A day or less in hourly bars, longer periods in daily ones (DF-3). */
-export function barStep(period: EnergyPeriod): "hour" | "day" {
-  return period === "today" || period === "24h" ? "hour" : "day";
+/** A day or less in hourly bars, a year in monthly ones, the rest in daily ones (DF-3). */
+export function barStep(period: EnergyPeriod): "hour" | "day" | "month" {
+  if (period === "year" || period === "365d") return "month";
+  return period === "today" || period === "24h" || period === "yesterday" ? "hour" : "day";
 }
 
 interface Roles {
@@ -118,6 +140,36 @@ function rolesOf(config: Config): Roles {
   twoWay("import", "export", grid);
   twoWay("discharge", "charge", battery);
   return { roles, inverted, signed };
+}
+
+/**
+ * The main series a sensor stands behind, as integrated (a signed sensor's
+ * halves, every PV source), in the order of the roles; the PV ones read with
+ * the dark rule; those with a detail window of their own - all but the
+ * house, which begins with the card (EM-19, DF-3).
+ */
+export function sensorSeries(
+  all: Roles,
+  config: Config,
+): { sensors: string[]; dark: string[]; windowed: string[] } {
+  const order: EnergyRole[] = ["solar", "import", "export", "discharge", "charge", "house"];
+  const sensors: string[] = [];
+  const dark: string[] = [];
+  for (const role of order) {
+    const id = all.roles[role];
+    if (!id) continue;
+    if (id === SOLAR_SUM) {
+      for (const source of config.solarSources) {
+        sensors.push(source.entity);
+        dark.push(source.entity);
+      }
+      continue;
+    }
+    sensors.push(id);
+    if (role === "solar") dark.push(id);
+  }
+  const windowed = sensors.filter((id) => id !== all.roles.house);
+  return { sensors: [...new Set(sensors)], dark, windowed: [...new Set(windowed)] };
 }
 
 /** Every entity to ask the recorder for: a signed sensor once, by its own id. */
@@ -240,7 +292,7 @@ function rowsOf(
 
 async function statistics(
   hass: HomeAssistant,
-  period: "hour" | "5minute" | "day",
+  period: "hour" | "5minute" | "day" | "month",
   start: number,
   ids: string[],
   timeoutMs: number,
@@ -307,6 +359,9 @@ export function timeZoneOf(hass: HomeAssistant): string {
   return hass.config?.time_zone ?? browser;
 }
 
+/** After the day after a closed period: how long to wait for its last rows (EM-17). */
+const FINAL_GRACE_MS = 6 * HOUR;
+
 /** How far back a sensor's daily rows are looked at to tell a gap from a start. */
 const SINCE_DAYS = 32;
 
@@ -325,6 +380,29 @@ function sinceOf(daily: Record<string, StatRow[]>, windowStart: number): Record<
 }
 
 /**
+ * Whether a main sensor's statistics begin only at or after `end`: its first
+ * daily row lies there, and none before.
+ */
+function beginsAfter(
+  daily: Record<string, StatRow[]>,
+  roles: Partial<Record<EnergyRole, string>>,
+  sources: string[],
+  end: number,
+): boolean {
+  const first = (id: string) => {
+    const rows = daily[id];
+    return rows && rows.length > 0 ? Math.min(...rows.map((r) => r.start)) : undefined;
+  };
+  return Object.values(roles).some((id) => {
+    if (!id) return false;
+    // Several PV sources: the role begins with the oldest of them (PV-2).
+    const starts = id === SOLAR_SUM ? sources.map(first) : [first(id)];
+    const known = starts.filter((t): t is number => t !== undefined);
+    return known.length > 0 && Math.min(...known) >= end;
+  });
+}
+
+/**
  * Fetches and integrates one period: hourly rows from a day before its start
  * (late start, the day before for gaps), five-minute rows from a day before
  * the running hour, and daily rows from a month before, to tell a sensor that
@@ -336,45 +414,135 @@ export async function fetchEnergy(
   period: EnergyPeriod,
   now = Date.now(),
   timeoutMs = 10_000,
+  options: {
+    preview?: boolean;
+    pauseMs?: number;
+    stale?: () => boolean;
+    /** For the detail window: the values before a late start, even if not cached yet. */
+    early?: boolean;
+  } = {},
 ): Promise<EnergyView> {
   const all = rolesOf(config);
   const { roles, inverted, signed } = all;
   const ids = entityIds(all, config);
-  const from = periodStart(period, now, timeZoneOf(hass), firstWeekday(hass));
+  const tz = timeZoneOf(hass);
+  if (isLong(period)) {
+    // Year and 365 days: from the day cache, one request at a time (EM-18 - EM-20).
+    // Someone is waiting here: no pause between the requests - it is for the
+    // background fill only (EM-20, 12.12.2026).
+    const setup = cacheSetup(hass, config, options.preview === true, timeoutMs);
+    const result = await enqueue(() =>
+      fetchLong(
+        setup,
+        period,
+        now,
+        firstWeekday(hass),
+        options.pauseMs ?? 0,
+        options.stale,
+        options.early === true,
+      ),
+    );
+    return finish(result, hass, config, period, now);
+  }
+  const from = periodStart(period, now, tz, firstWeekday(hass));
+  const closed = isClosed(period);
+  // A closed period ends with its last day, and the day after it may fill
+  // its gaps (EM-10 (2), EM-17); a running one ends now.
+  const end = closed ? periodEnd(period, from, now, tz) : now;
   const hourStart = Math.floor(now / HOUR) * HOUR;
-  // A rolling start off the full hour reads its first part-hour from the
-  // five-minute rows; seven days back they need a request of their own (EM-1).
+  // A part-hour at the start (a rolling start, a zone off the full hour)
+  // reads from the five-minute rows; older than a day they need a request of
+  // their own (EM-1) - so does one at the end of a closed period.
   const headEnd = Math.ceil(from / HOUR) * HOUR;
   const head = from < headEnd && from < hourStart - DAY;
-  const [hourly, fiveMin, daily, early] = await Promise.all([
-    statistics(hass, "hour", from - DAY, ids, timeoutMs),
-    statistics(hass, "5minute", hourStart - DAY, ids, timeoutMs),
+  const tailStart = Math.floor(end / HOUR) * HOUR;
+  const tail = closed && tailStart < end && end <= hourStart - DAY;
+  // Hours from a day before the start - the day before fills gaps, and the
+  // dark rule looks back to midnight of the day before (EM-10).
+  const hourFrom = Math.min(from - DAY, bucketStart(bucketStart(from, "day", tz) - 1, "day", tz));
+  const recent = !closed || end > hourStart - DAY;
+  const [hourly, fiveMin, daily, early, late] = await Promise.all([
+    statistics(hass, "hour", hourFrom, ids, timeoutMs, closed ? end + DAY : undefined),
+    recent ? statistics(hass, "5minute", hourStart - DAY, ids, timeoutMs) : Promise.resolve({}),
     statistics(hass, "day", from - SINCE_DAYS * DAY, ids, timeoutMs),
     head ? statistics(hass, "5minute", from, ids, timeoutMs, headEnd) : Promise.resolve({}),
+    tail ? statistics(hass, "5minute", tailStart, ids, timeoutMs, end) : Promise.resolve({}),
   ]);
   const fiveMinRows = rowsOf(fiveMin, ids, inverted);
-  for (const [id, rows] of Object.entries(rowsOf(early, ids, inverted))) {
-    fiveMinRows[id] = [...rows, ...(fiveMinRows[id] ?? [])];
+  for (const extra of [early, late]) {
+    for (const [id, rows] of Object.entries(rowsOf(extra, ids, inverted))) {
+      fiveMinRows[id] = [...rows, ...(fiveMinRows[id] ?? [])];
+    }
   }
-  const tz = timeZoneOf(hass);
+  const dailyRows = splitSigned(rowsOf(daily, ids, inverted), signed);
   const step = barStep(period);
-  const result = integrateEnergy({
-    bucketOf: (t) => bucketStart(t, step, tz),
-    from,
-    to: now,
+  const bucketOf = (t: number) => bucketStart(t, step, tz);
+  const since = sinceOf(dailyRows, from - DAY);
+  const query = {
+    neighbourTo: now,
+    tz,
     roles,
-    consumers: config.consumers.map((c) => c.entity),
     hourly: splitSigned(rowsOf(hourly, ids, inverted), signed),
     fiveMin: splitSigned(fiveMinRows, signed),
     pvZeroBelowW: config.flow.minW,
     batteryTask: config.flow.batteryTask,
-    since: sinceOf(splitSigned(rowsOf(daily, ids, inverted), signed), from - DAY),
+    since,
     solarSources:
       roles.solar === SOLAR_SUM ? config.solarSources.map((source) => source.entity) : undefined,
     houseExcluded: config.solarSources
       .filter((source) => source.excluded)
       .map((source) => source.entity),
+  };
+  const result = integrateEnergy({
+    ...query,
+    bucketOf,
+    from,
+    to: end,
+    consumers: config.consumers.map((c) => c.entity),
   });
+  // A closed period wholly before the youngest main sensor began: nothing
+  // to show, not 0 kWh (EM-9, EM-17).
+  const sourceIds = roles.solar === SOLAR_SUM ? config.solarSources.map((s) => s.entity) : [];
+  if (closed && beginsAfter(dailyRows, roles, sourceIds, end)) {
+    // No late start to name either: the period simply has no figures.
+    result.from = from;
+    result.lateStart = false;
+    for (const role of Object.keys(result.main) as EnergyRole[]) result.main[role] = null;
+    for (const id of Object.keys(result.consumers)) result.consumers[id] = null;
+    if (result.sources) for (const id of Object.keys(result.sources)) result.sources[id] = null;
+    result.flows = {};
+  } else if (result.lateStart) {
+    // Each main sensor and consumer on its own before the card's start,
+    // from the same rows (DF-3).
+    const own = sensorSeries(all, config);
+    const windowed = [
+      ...own.windowed,
+      ...config.consumers.map((c) => c.entity).filter((id) => !own.windowed.includes(id)),
+    ];
+    const sum = new EarlySum(bucketOf);
+    sum.addResult(sensorPass(query, from, result.from, windowed, own.dark, bucketOf));
+    result.early = sum.result(from, result.from, since);
+  }
+  const view = finish(result, hass, config, period, now, from);
+  // Over and written a day past its end: it will not change any more (EM-17).
+  // Should the day after end in a gap that never fills (Home Assistant was
+  // down), the clock ends the refreshing six hours later.
+  view.final = closed && (result.dataEnd >= end + DAY || now >= end + DAY + FINAL_GRACE_MS);
+  return view;
+}
+
+/** A result as the card draws it, with the detail window's bars and axis (DF-3). */
+function finish(
+  result: EnergyResult,
+  hass: HomeAssistant,
+  config: Config,
+  period: EnergyPeriod,
+  now: number,
+  from = periodStart(period, now, timeZoneOf(hass), firstWeekday(hass)),
+): EnergyView {
+  const { roles, inverted, signed } = rolesOf(config);
+  const tz = timeZoneOf(hass);
+  const step = barStep(period);
   const view = toView(
     result,
     period,
@@ -394,7 +562,93 @@ export async function fetchEnergy(
     axisFrom: bucketStart(from, step, tz),
     axisTo: periodEnd(period, from, now, tz),
   };
+  if (result.lateBy) view.lateBy = result.lateBy;
+  if (result.early) {
+    const early: NonNullable<EnergyView["detail"]>["early"] = {
+      from: result.early.from,
+      to: result.early.to,
+      roles: {},
+      sources: {},
+    };
+    for (const [role, id] of Object.entries(roles) as [EnergyRole, string][]) {
+      // The house begins with the card, also when it is a consumer as well (DF-3).
+      if (role === "house") continue;
+      const own = result.early.series[id];
+      if (own) early.roles[role] = own;
+    }
+    if (roles.solar === SOLAR_SUM) {
+      for (const source of config.solarSources) {
+        const own = result.early.series[source.entity];
+        if (own) early.sources[source.entity] = own;
+      }
+      // A list of one: the PV node's window is that source's (DF-20).
+      const one = config.solarSources.length === 1 ? config.solarSources[0] : undefined;
+      if (one && early.sources[one.entity]) early.roles.solar = early.sources[one.entity];
+    }
+    for (const consumer of config.consumers) {
+      const own = result.early.series[consumer.entity];
+      if (own && !early.sources[consumer.entity]) early.sources[consumer.entity] = own;
+    }
+    view.detail.early = early;
+  }
+  if (result.earlyPending) view.detail.earlyPending = true;
   return view;
+}
+
+/** What the day cache needs to know about a card (EM-19). */
+export function cacheSetup(
+  hass: HomeAssistant,
+  config: Config,
+  preview: boolean,
+  timeoutMs = 10_000,
+): Setup {
+  const all = rolesOf(config);
+  const { roles, inverted, signed } = all;
+  const ids = entityIds(all, config);
+  const tz = timeZoneOf(hass);
+  const sources = roles.solar === SOLAR_SUM ? config.solarSources.map((s) => s.entity) : [];
+  const excluded = config.solarSources.filter((s) => s.excluded).map((s) => s.entity);
+  const consumers = config.consumers.map((c) => c.entity);
+  const mainIds = new Set([
+    ...Object.values(roles).map((id) => (id ? id.replace(/#(positive|negative)$/, "") : "")),
+    ...sources,
+  ]);
+  return {
+    tz,
+    ids,
+    rows: (response, only = ids, signs = inverted) =>
+      splitSigned(rowsOf(response, only, signs), signed),
+    base: {
+      roles,
+      pvZeroBelowW: config.flow.minW,
+      batteryTask: config.flow.batteryTask,
+      tz,
+      solarSources: sources.length > 0 ? sources : undefined,
+      houseExcluded: excluded,
+    },
+    mains: Object.values(roles).filter((id): id is string => id !== undefined && id !== SOLAR_SUM),
+    sources,
+    pairs: Object.fromEntries(
+      [...signed].map(([id, pair]) => [id, [pair.positive, pair.negative]]),
+    ),
+    long: config.view.energyPeriods.filter(isLong),
+    consumers,
+    ...sensorSeries(all, config),
+    inverted,
+    balance: balanceKey({
+      tz,
+      roles,
+      // Only the main sensors' turn: a consumer keeps its own in its own key.
+      inverted: [...inverted].filter((id) => mainIds.has(id)),
+      signed: [...signed.keys()],
+      sources,
+      excluded,
+      batteryTask: config.flow.batteryTask,
+      minW: config.flow.minW,
+    }),
+    ask: (period, start, end, only) => statistics(hass, period, start, only ?? ids, timeoutMs, end),
+    persist: !preview,
+  };
 }
 
 function percent(share: number, hass: HomeAssistant): string {
@@ -598,6 +852,10 @@ export function energyChipLabel(
   if (!view?.lateStart || view.period !== period) return name;
   return localize("energy.from", hass, {
     period: name,
-    date: formatDay(view.from, hass, period === "today" || period === "24h"),
+    date: formatDay(
+      view.from,
+      hass,
+      period === "today" || period === "24h" || period === "yesterday",
+    ),
   });
 }

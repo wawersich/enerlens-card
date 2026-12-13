@@ -48,6 +48,7 @@ function config(
 ) {
   const cfg: Config = {
     layout: "cross",
+    debug: { cacheReset: false },
     solarSources: [],
     sources: {
       solar: { kind: "absent" },

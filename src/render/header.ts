@@ -217,6 +217,28 @@ function renderScaleChip(chip: ScaleChip): TemplateResult {
   </button>`;
 }
 
+/**
+ * An action, no value: no aria-pressed. Locked for the whole page while the
+ * cache is cleared (QB-16).
+ */
+function renderCacheReset(
+  hass: HomeAssistant,
+  reset?: { busy: boolean; onClick: () => void },
+): TemplateResult | typeof nothing {
+  if (!reset) return nothing;
+  const label = localize("view.cache_reset", hass);
+  return html`<button
+    class="filter-toggle cache-reset"
+    aria-label=${label}
+    title=${label}
+    ?disabled=${reset.busy}
+    aria-busy=${reset.busy ? "true" : "false"}
+    @click=${reset.onClick}
+  >
+    <ha-icon .icon=${"mdi:database-refresh"}></ha-icon>
+  </button>`;
+}
+
 export function renderHeader(
   config: Config,
   hass: HomeAssistant,
@@ -230,6 +252,8 @@ export function renderHeader(
   energy?: EnergyChip,
   /** The PV scale (PV-6); undefined when fixed or there is no PV ring. */
   pvScale?: ScaleChip,
+  /** The development cards' button that clears the energy cache (QB-16). */
+  cacheReset?: { busy: boolean; onClick: () => void },
 ): TemplateResult | typeof nothing {
   // A quick button offering one value is no button: that value is fixed
   // (QB-3). What is fixed and not the plain live view is named instead, so
@@ -252,7 +276,15 @@ export function renderHeader(
   // Expanded, the energy button waits unseen (QB-14, C): it keeps no header.
   const energyShown =
     energyButton && !(config.view.expanded.includes("energy_periods") && energy?.waiting);
-  if (!title && !smoothing && !energyShown && !pvScale && !hasToggle && note === nothing)
+  if (
+    !title &&
+    !smoothing &&
+    !energyShown &&
+    !pvScale &&
+    !hasToggle &&
+    !cacheReset &&
+    note === nothing
+  )
     return nothing;
 
   // Expanded quick buttons and the style for all of them (QB-9, QB-10).
@@ -357,6 +389,7 @@ export function renderHeader(
         ${energyChip}
         ${scaleChip}
         ${toggle}
+        ${renderCacheReset(hass, cacheReset)}
       </div>
     </div>
   `;

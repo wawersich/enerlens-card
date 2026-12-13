@@ -72,7 +72,18 @@ export interface LovelaceCardConfig {
 export type ViewMode = "current" | "avg_short" | "avg_long";
 
 /** Calendar periods of the energy mode (REQ EM-1). */
-export type EnergyPeriod = "today" | "24h" | "week" | "7d" | "month" | "30d";
+export type EnergyPeriod =
+  | "today"
+  | "yesterday"
+  | "24h"
+  | "week"
+  | "last_week"
+  | "7d"
+  | "month"
+  | "last_month"
+  | "30d"
+  | "year"
+  | "365d";
 /** What the quick button power/energy offers: the power view or a period (REQ QB-2). */
 export type EnergyChoice = "power" | EnergyPeriod;
 /** What the quick button list scope offers (REQ QB-2, L-12). */
@@ -318,6 +329,12 @@ export interface RawConfig extends LovelaceCardConfig {
   layout?: LayoutName;
   /** What the card remembers is kept under this id (REQ V-12). */
   memory_id?: string;
+  /**
+   * Tools for the development cards, undocumented on purpose (REQ QB-16):
+   * `cache_reset` - true or "on"/"true"/"yes" - shows the button that
+   * clears the energy cache.
+   */
+  debug?: { cache_reset?: unknown };
   title?: string;
   entities?: {
     /** One entity, or a list of sources whose sum is the PV (REQ PV-1). */
@@ -613,6 +630,8 @@ export interface Config {
   layout: LayoutName;
   /** Remembered values are this card's own (REQ V-12); unset = shared per browser. */
   memoryId?: string;
+  /** Tools for the development cards (REQ QB-16). */
+  debug: { cacheReset: boolean };
   title?: string;
   sources: {
     solar: SourceSpec;
