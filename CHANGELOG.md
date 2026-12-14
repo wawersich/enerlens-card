@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- **More energy periods** (#43): *Yesterday*, *Last week*, *Last month*, *Year*
+  (from 1 January) and *365 days* join the quick button power/energy
+  (`view.energy_periods`: `yesterday`, `last_week`, `last_month`, `year`,
+  `365d`; in the editor under *Quick buttons*). Year and 365 days show monthly
+  bars in the detail window, the battery level as a band of each month's
+  lowest and highest value. A closed period is fetched once and then stays.
+  Needs this version: 1.5.2 shows an error card for these values.
+- **Day cache for Year and 365 days** (needed for #43): the card keeps the
+  energy of each finished day in the browser and fills it in the background,
+  so a year appears at once after the first display.
+- **Detail window from a sensor's own start:** where the card counts only
+  from the day its youngest main sensor has statistics, the window of PV, a
+  PV source, grid, battery or a consumer shows the whole period the sensor
+  itself covers - grey bars before the card's start, the full sum on top and
+  a note naming the sensor that sets the start and the card's own figure.
 - **Extra values as text in the list** (#35): `indicators.values` gives a
   consumer - and the rest row - any number of values below its name and
   power, two side by side, e.g. today's kWh from a utility meter, a
@@ -56,6 +71,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   0 W.
 
 ### Changed
+- **Energy mode: a PV gap at sunset is night, not a gap.** A missing PV hour
+  counts as dark - zero, not filled in - when the last value measured was
+  below `flow.min_w`, or when it was the sunset's and the same hour had no
+  light the day before either. Whole nights of inverters that switch off no
+  longer show as filled-in time; a source silent for more than a day still
+  does.
+- **Energy mode: the note on a late start names the sensor.** The tooltip of
+  the period and the detail window say which sensor's statistics begin late.
 - **Editor: several PV sources start with the one chosen.** Switching the PV
   from *One entity* to *Several sources* makes the entity chosen so far the
   first source, so it is not picked twice and the card stays as it is. With

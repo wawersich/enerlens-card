@@ -12,7 +12,7 @@
 <link rel="icon" href="../assets/brand/favicon-lupe.svg" type="image/svg+xml">
 <link rel="icon" href="../assets/brand/favicon-lupe-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="../assets/brand/apple-touch-icon.png">
-<link rel="stylesheet" href="../assets/style.css?v=c663ce57">
+<link rel="stylesheet" href="../assets/style.css?v=164579cf">
 <link rel="stylesheet" href="../pagefind/pagefind-ui.css">
 </head>
 <body>
@@ -65,7 +65,7 @@ on invented values with three PV sources.</p>
 <p>Try it: the switches above the card change what you would change in the
 editor; below it is what of that ends up in YAML.</p>
 </div>
-<div class="card-demo" data-demo="arrange" data-controls="layout,lines,pvrows,list"></div>
+<div class="card-demo" data-demo="arrange" data-controls="layout,lines,radial,frame,arc,pvrows,list"></div>
 </div>
 </div>
 <div class="sect1">
@@ -126,9 +126,35 @@ battery on its left. Without a battery it looks like Triangle · house centre.</
 <h2 id="setting-it"><a class="anchor" href="#setting-it"></a>Setting it</h2>
 <div class="sectionbody">
 <div class="paragraph">
-<p>In the editor, <strong>Display</strong> has <strong>Arrangement</strong> and <strong>Line form</strong> at the top. The
-line form is curved for the cross and straight for the other arrangements;
-both can be changed.</p>
+<p>In the editor, <strong>Display</strong> has <strong>Arrangement</strong> and <strong>Line form</strong>, right after
+appearance and content width. The line form is curved for the cross and
+straight for the other arrangements; both can be changed.</p>
+</div>
+<div class="paragraph">
+<p><strong>Radial lines</strong> (<code>flow.radial</code>, in the editor <em>Radial lines from the circle</em>,
+default: on): each line to the list leaves its circle on its own radius,
+towards its row, instead of all starting at one point. A line that would graze another circle
+or a label turns towards the list until it is clear; no two lines cross.
+With the list below the drawing, the lines leave the house symbol radially.
+With many rows on a narrow card the lines keep a small gap on the circle or
+share one exit low down and fan out from there. Where it cannot be had
+without a crossing at all, the card takes the layout with the fewest crossings.</p>
+</div>
+<div class="paragraph">
+<p>Switched off, all lines of a fan start at one point while there is room. The
+tighter it gets, the further the exits move apart, like field lines. Where
+something is in the way the whole fan deforms alike: all lines bend later,
+and only where that is not enough do the exits move further apart. Consumer
+and PV lines behave the same.</p>
+</div>
+<div class="paragraph">
+<p><strong>Arched list</strong> (<code>list.arc</code>, in the editor <em>Arched list</em>): the rows stand on an
+arc - all rows of a list, PV rows and consumers, on one arc, beside and below
+the drawing; with "Square · solar left" each side has its own. The rows in the
+middle of the list stay out, the others move in towards the drawing, by at
+most half the free room. Short
+lists and narrow cards therefore get only a flat arc. Names and values then
+no longer stand in line. The two options go together, and each works alone.</p>
 </div>
 <div class="imageblock only-light">
 <div class="content">
@@ -149,7 +175,10 @@ export and charging. In both triangles they stand as in the cross.</p>
 <div class="content">
 <pre class="highlight"><code class="language-yaml" data-lang="yaml">layout: square_left        # cross | square_right | square_left | triangle | triangle_battery
 flow:
-  lines: curved            # curved | straight</code></pre>
+  lines: curved            # curved | straight
+  radial: false            # one point, apart when tight (default true: radial)
+list:
+  arc: true                # arched list (default false)</code></pre>
 </div>
 </div>
 </div>
@@ -180,8 +209,8 @@ width is set.</p>
 </div>
   </main>
 </div>
-<footer class="foot">EnerLens Card · <a href="https://github.com/wawersich/enerlens-card">GitHub</a> · MIT licence</footer>
+<footer class="foot">EnerLens Card · © 2026 Markus Wawersich · <a href="https://github.com/wawersich/enerlens-card">GitHub</a> · MIT licence</footer>
 <script src="../pagefind/pagefind-ui.js"></script>
-<script type="module" src="../assets/site.js?v=48fce614"></script>
+<script type="module" src="../assets/site.js?v=33dcff09"></script>
 </body>
 </html>

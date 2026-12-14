@@ -12,7 +12,7 @@
 <link rel="icon" href="../assets/brand/favicon-lupe.svg" type="image/svg+xml">
 <link rel="icon" href="../assets/brand/favicon-lupe-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="../assets/brand/apple-touch-icon.png">
-<link rel="stylesheet" href="../assets/style.css?v=c663ce57">
+<link rel="stylesheet" href="../assets/style.css?v=164579cf">
 <link rel="stylesheet" href="../pagefind/pagefind-ui.css">
 </head>
 <body>
@@ -110,7 +110,7 @@
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>consumers</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">—</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">Liste aus <code>{entity, name, color, icon, min_w, position, show, condition, highlight, indicators}</code> – alle außer den ersten fünf siehe <em>Zusatzwerte an den Verbrauchern</em>; ein Eintrag <code>type: rest</code> stellt die Rest-Zeile ein</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Liste aus <code>{entity, name, color, icon, min_w, position, show, condition, highlight, frame, indicators}</code> – alle außer den ersten fünf siehe <em>Zusatzwerte an den Verbrauchern</em> (<code>indicators.values</code>: Werte als Text, siehe dort); ein Eintrag <code>type: rest</code> stellt die Rest-Zeile ein</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>min_consumer_w</code></p></td>
@@ -160,12 +160,52 @@
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>list.solar</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>false</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">PV-Liste anzeigen: je Quelle eine Zeile über den Verbrauchern, bei <code>square_left</code> links (bei mehreren Quellen)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">PV-Liste anzeigen: je Quelle eine Zeile über den Verbrauchern, bei <code>square_left</code> links; eine einzelne Quelle immer</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>list.solar_always</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>false</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Alle PV-Quellen immer anzeigen, auch bei 0 W, unabhängig vom Listenumfang (bei mehreren Quellen)</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>list.always_below</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>false</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">Listen auch dann unter der Zeichnung halten, wenn daneben Platz wäre</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>list.consumer_frame</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>false</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Jede Zeile der Verbraucherliste und der Rest in einem abgerundeten Rahmen ihrer Farbe (Pille); einzeln mit <code>frame: true</code> am Eintrag. Siehe <em>Zusatzwerte an den Verbrauchern</em></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>list.solar_frame</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>false</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Jede PV-Zeile in einem abgerundeten Rahmen in der Farbe ihrer Quelle (mit <code>list.solar</code>)</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>list.arc</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>false</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Bogenförmige Liste: Alle Zeilen einer Liste – PV-Zeilen und Verbraucher – stehen auf einem gemeinsamen Bogen, neben und unter der Zeichnung. Die Zeilen in der Mitte bleiben außen, die anderen rücken zur Zeichnung hin, höchstens um die Hälfte des freien Raums; Namen und Werte stehen dann nicht mehr untereinander. Bei „Quadrat · PV links“ hat jede Seite ihren eigenen Bogen</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>list.history.consumers</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>false</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Verlaufslinie in jeder Verbraucher-Zeile und beim Rest: ungefähr die Leistung der letzten Stunden, aus der 5-Minuten-Statistik von Home Assistant. Im Energie-Modus ohne Linie, ihr Platz bleibt</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>list.history.solar</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>false</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Dasselbe für die PV-Zeilen</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>list.history.place</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>auto</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Lage der Linie: <code>auto</code> (neben der Leistung, wenn Platz ist, sonst unter der Zeile), <code>inline</code> (neben der Leistung), <code>below</code> (unter der Zeile)</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>list.history.hours</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>12</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Zeitraum der Linie in ganzen Stunden, 1 bis 24</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>content.max_width</code></p></td>
@@ -220,7 +260,7 @@
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>view.energy_periods</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>power</code>, <code>today</code>, <code>24h</code>, <code>week</code>, wenn die Statistik da ist</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">Quick-Button Leistung/Energie: <code>power</code>, <code>today</code>, <code>24h</code>, <code>week</code>, <code>7d</code>, <code>month</code>, <code>30d</code>; einer = fest, <code>[power]</code> = keine Energie. Netz und Batterie zeigen mit je zwei Sensoren beide Richtungen, sonst das Netz den Saldo und die Batterie nichts</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Quick-Button Leistung/Energie: <code>power</code>, <code>today</code>, <code>yesterday</code>, <code>24h</code>, <code>week</code>, <code>last_week</code>, <code>7d</code>, <code>month</code>, <code>last_month</code>, <code>30d</code>, <code>year</code>, <code>365d</code>; einer = fest, <code>[power]</code> = keine Energie. Netz und Batterie zeigen mit je zwei Sensoren beide Richtungen, sonst das Netz den Saldo und die Batterie nichts</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>view.pv_scales</code></p></td>
@@ -281,6 +321,11 @@
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>flow.lines</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>curved</code> beim Kreuz, sonst <code>straight</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">Linienform der Verbindungen: <code>curved</code> (geschwungen) oder <code>straight</code> (gerade)</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>flow.radial</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>true</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Linien zur Liste radial: Jede Linie verlässt ihren Kreis auf eigenem Radius, in Richtung ihrer Zeile, und weicht anderen Kreisen und Beschriftungen aus; unter der Zeichnung kommen sie radial aus dem Haus-Symbol; mit <code>false</code> beginnen die Linien an einem Punkt, solange Platz ist, und rücken auseinander, je enger es wird</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>flow.inactive_lines</code></p></td>
@@ -388,6 +433,11 @@
 <td class="tableblock halign-left valign-top"><p class="tableblock">Zusatzwert direkt am Kreis: <code>{entity, prefix, decimals, size, weight}</code>, Standard ohne Vorsatz, <code>ha</code>, <code>100</code>, <code>normal</code></p></td>
 </tr>
 <tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>nodes.&lt;knoten&gt;.in_energy</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>true</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Zusatzwerte auch im Energie-Modus zeigen, mit dem Wert von jetzt; im Kreis am Netz nie</p></td>
+</tr>
+<tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>colors.&lt;knoten&gt;_inside</code>, <code>colors.&lt;knoten&gt;_label</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">grau</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">Farbe eines Zusatzwerts</p></td>
@@ -405,8 +455,8 @@ Linie.</p>
 </div>
   </main>
 </div>
-<footer class="foot">EnerLens Card · <a href="https://github.com/wawersich/enerlens-card">GitHub</a> · MIT-Lizenz</footer>
+<footer class="foot">EnerLens Card · © 2026 Markus Wawersich · <a href="https://github.com/wawersich/enerlens-card">GitHub</a> · MIT-Lizenz</footer>
 <script src="../pagefind/pagefind-ui.js"></script>
-<script type="module" src="../assets/site.js?v=48fce614"></script>
+<script type="module" src="../assets/site.js?v=33dcff09"></script>
 </body>
 </html>

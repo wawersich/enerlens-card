@@ -23,7 +23,7 @@ the house figure and the PV shares are actually made of.
   value; the remainder holds everything not measured individually.
 - **Moving averages:** 2 and 15 minutes, configurable, calm the picture
   without falsifying the numbers.
-- **Energy instead of power:** today, 24 h, week, 7 days, month, 30 days —
+- **Energy instead of power:** today, yesterday, 24 h, week, month, year, 365 days and more —
   from the statistics of the power sensors, no energy sensors needed.
 - **Both directions at a glance:** a tap on grid or battery shows import and
   export, or discharge and charge, in one chart - for the battery with its

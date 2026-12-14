@@ -23,7 +23,7 @@ woraus der Hauswert und die PV-Anteile eigentlich bestehen.
   Hauswert besteht; der Rest fasst zusammen, was nicht einzeln gemessen wird.
 - **Mittelwerte:** 2 und 15 Minuten, frei einstellbar, beruhigen das Bild,
   ohne die Zahlen zu verfälschen.
-- **Energie statt Leistung:** Heute, 24 h, Woche, 7 Tage, Monat, 30 Tage —
+- **Energie statt Leistung:** Heute, Gestern, 24 h, Woche, Monat, Jahr, 365 Tage und mehr —
   aus der Statistik der Leistungssensoren, ohne Energie-Sensoren.
 - **Beide Richtungen auf einen Blick:** Ein Tipp auf Netz oder Batterie zeigt
   Bezug und Einspeisung bzw. Entladen und Laden in einem Diagramm, bei der

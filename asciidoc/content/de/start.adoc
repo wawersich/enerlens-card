@@ -39,8 +39,8 @@ Sensoren zeigen beide Richtungen zusammen in einem Fenster.
 
 *Energie statt Leistung.* Auf Knopfdruck zeigt die Karte statt der Leistung
 die Energie eines Zeitraums: was heute von der Sonne kam, was das Haus diese
-Woche verbraucht hat und wie viel ins Netz ging. Zur Wahl stehen Heute, 24 h,
-Woche, 7 Tage, Monat und 30 Tage. Energie-Sensoren braucht es dafür nicht: Die
+Woche verbraucht hat und wie viel ins Netz ging. Zur Wahl stehen Heute, Gestern, 24 h,
+Woche, letzte Woche, 7 Tage, Monat, letzter Monat, 30 Tage, Jahr und 365 Tage. Energie-Sensoren braucht es dafür nicht: Die
 Karte summiert die Statistik, die Home Assistant von den Leistungssensoren
 ohnehin führt. Lücken darin werden gefüllt und farblich markiert. Liste und Ring
 zeigen dann, welcher Verbraucher wie viel davon hatte. Für Bezug und Einspeisung

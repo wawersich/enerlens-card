@@ -12,7 +12,7 @@
 <link rel="icon" href="../assets/brand/favicon-lupe.svg" type="image/svg+xml">
 <link rel="icon" href="../assets/brand/favicon-lupe-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="../assets/brand/apple-touch-icon.png">
-<link rel="stylesheet" href="../assets/style.css?v=c663ce57">
+<link rel="stylesheet" href="../assets/style.css?v=164579cf">
 <link rel="stylesheet" href="../pagefind/pagefind-ui.css">
 </head>
 <body>
@@ -110,7 +110,7 @@
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>consumers</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">—</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">List of <code>{entity, name, color, icon, min_w, position, show, condition, highlight, indicators}</code>; an entry <code>type: rest</code> sets the rest row - all but the first five see <em>Extra values at the consumers</em></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">List of <code>{entity, name, color, icon, min_w, position, show, condition, highlight, frame, indicators}</code>; an entry <code>type: rest</code> sets the rest row - all but the first five see <em>Extra values at the consumers</em> (<code>indicators.values</code>: values as text, see there)</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>min_consumer_w</code></p></td>
@@ -160,12 +160,52 @@
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>list.solar</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>false</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">Show the PV list: one row per source above the consumers, with <code>square_left</code> on the left (with several sources)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Show the PV list: one row per source above the consumers, with <code>square_left</code> on the left; a single source always</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>list.solar_always</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>false</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Always show all PV sources, at 0 W too, whatever the list scope (with several sources)</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>list.always_below</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>false</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">Keep the lists under the drawing even when there is room beside them</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>list.consumer_frame</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>false</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Each row of the consumer list and the rest in a rounded frame of its colour (pill); single entries with <code>frame: true</code> on the entry. See <em>Extra values at the consumers</em></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>list.solar_frame</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>false</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Each PV row in a rounded frame in its source&#8217;s colour (with <code>list.solar</code>)</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>list.arc</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>false</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Arched list: all rows of a list - PV rows and consumers - stand on one arc, beside and below the drawing. The rows in the middle stay out, the others move in towards the drawing, by at most half the free room; names and values then no longer stand in line. With "Square · solar left" each side has an arc of its own</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>list.history.consumers</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>false</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">History line in each consumer row and the rest: roughly the power of the last hours, from Home Assistant&#8217;s five-minute statistics. None in the energy mode, its room stays</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>list.history.solar</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>false</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The same for the PV rows</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>list.history.place</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>auto</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Where the line stands: <code>auto</code> (next to the power where there is room, otherwise below the row), <code>inline</code> (next to the power), <code>below</code> (below the row)</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>list.history.hours</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>12</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">How far the line reaches back, in whole hours, 1 to 24</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>content.max_width</code></p></td>
@@ -220,7 +260,7 @@
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>view.energy_periods</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>power</code>, <code>today</code>, <code>24h</code>, <code>week</code> if the statistics are there</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">Quick button power/energy: <code>power</code>, <code>today</code>, <code>24h</code>, <code>week</code>, <code>7d</code>, <code>month</code>, <code>30d</code>; one = fixed, <code>[power]</code> = no energy. Grid and battery show both directions with two sensors each, otherwise the grid its balance and the battery nothing</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Quick button power/energy: <code>power</code>, <code>today</code>, <code>yesterday</code>, <code>24h</code>, <code>week</code>, <code>last_week</code>, <code>7d</code>, <code>month</code>, <code>last_month</code>, <code>30d</code>, <code>year</code>, <code>365d</code>; one = fixed, <code>[power]</code> = no energy. Grid and battery show both directions with two sensors each, otherwise the grid its balance and the battery nothing</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>view.pv_scales</code></p></td>
@@ -281,6 +321,11 @@
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>flow.lines</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>curved</code> for the cross, otherwise <code>straight</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">Line form of the connections: <code>curved</code> or <code>straight</code></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>flow.radial</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>true</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Radial lines to the list: each line leaves its circle on its own radius, towards its row, and keeps clear of other circles and labels; below the drawing they leave the house symbol radially; with <code>false</code> they start at one point while there is room and move apart the tighter it gets</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>flow.inactive_lines</code></p></td>
@@ -388,6 +433,11 @@
 <td class="tableblock halign-left valign-top"><p class="tableblock">Extra value next to the circle: <code>{entity, prefix, decimals, size, weight}</code>, defaults no prefix, <code>ha</code>, <code>100</code>, <code>normal</code></p></td>
 </tr>
 <tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>nodes.&lt;node&gt;.in_energy</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>true</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Show the extra values in the energy mode too, with the value of now; never inside the grid circle</p></td>
+</tr>
+<tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>colors.&lt;node&gt;_inside</code>, <code>colors.&lt;node&gt;_label</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">grey</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">Colour of an extra value</p></td>
@@ -405,8 +455,8 @@ energy flows.</p>
 </div>
   </main>
 </div>
-<footer class="foot">EnerLens Card · <a href="https://github.com/wawersich/enerlens-card">GitHub</a> · MIT licence</footer>
+<footer class="foot">EnerLens Card · © 2026 Markus Wawersich · <a href="https://github.com/wawersich/enerlens-card">GitHub</a> · MIT licence</footer>
 <script src="../pagefind/pagefind-ui.js"></script>
-<script type="module" src="../assets/site.js?v=48fce614"></script>
+<script type="module" src="../assets/site.js?v=33dcff09"></script>
 </body>
 </html>

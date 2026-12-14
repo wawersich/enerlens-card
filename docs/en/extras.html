@@ -12,7 +12,7 @@
 <link rel="icon" href="../assets/brand/favicon-lupe.svg" type="image/svg+xml">
 <link rel="icon" href="../assets/brand/favicon-lupe-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="../assets/brand/apple-touch-icon.png">
-<link rel="stylesheet" href="../assets/style.css?v=c663ce57">
+<link rel="stylesheet" href="../assets/style.css?v=164579cf">
 <link rel="stylesheet" href="../pagefind/pagefind-ui.css">
 </head>
 <body>
@@ -102,7 +102,9 @@ label) and <strong><code>weight</code></strong> (<code>normal</code> - the defau
 <li><strong><code>show_name</code></strong> and <strong><code>show_state</code></strong> hide the name ("PV", "Grid", …) and the
 state word ("export", "charging") - with or without extra values. Without
 the state word only the colour tells the direction.</li>
-<li>Extra values always show the current state, also in the average views.
+<li>Extra values always show the current state, also in the average views and
+in the energy mode (there with "· now" in the tooltip; off per node with
+<code>in_energy: false</code>, see <a href="energy.html">Energy mode</a>).
 Tapping a value next to the circle or above the icon opens its own history;
 one under the value belongs to the node and opens the node&#8217;s entity.</li>
 <li><code>decimals</code> does nothing for text, money, durations and points in time -
@@ -127,8 +129,8 @@ with today&#8217;s yield in the circle and the forecast beside it:</p>
 </div>
   </main>
 </div>
-<footer class="foot">EnerLens Card · <a href="https://github.com/wawersich/enerlens-card">GitHub</a> · MIT licence</footer>
+<footer class="foot">EnerLens Card · © 2026 Markus Wawersich · <a href="https://github.com/wawersich/enerlens-card">GitHub</a> · MIT licence</footer>
 <script src="../pagefind/pagefind-ui.js"></script>
-<script type="module" src="../assets/site.js?v=48fce614"></script>
+<script type="module" src="../assets/site.js?v=33dcff09"></script>
 </body>
 </html>

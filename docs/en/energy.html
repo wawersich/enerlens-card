@@ -12,7 +12,7 @@
 <link rel="icon" href="../assets/brand/favicon-lupe.svg" type="image/svg+xml">
 <link rel="icon" href="../assets/brand/favicon-lupe-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="../assets/brand/apple-touch-icon.png">
-<link rel="stylesheet" href="../assets/style.css?v=c663ce57">
+<link rel="stylesheet" href="../assets/style.css?v=164579cf">
 <link rel="stylesheet" href="../pagefind/pagefind-ui.css">
 </head>
 <body>
@@ -98,7 +98,7 @@ the attribute <code>state_class: measurement</code>.</p>
 <div class="listingblock">
 <div class="content">
 <pre class="highlight"><code class="language-yaml" data-lang="yaml">view:
-  energy_periods: [power, today, 24h, week, 7d, month, 30d]   # any of them</code></pre>
+  energy_periods: [power, today, yesterday, 24h, week, last_week, 7d, month, last_month, 30d, year, 365d]   # any of them</code></pre>
 </div>
 </div>
 <div class="paragraph">
@@ -141,6 +141,11 @@ switched on. Without any setting it offers power, today, 24 h and week (see
 <td class="tableblock halign-left valign-top"><p class="tableblock">since midnight</p></td>
 </tr>
 <tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>yesterday</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Yesterday</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">the whole day before</p></td>
+</tr>
+<tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>24h</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">24 h</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">the last 24 hours</p></td>
@@ -149,6 +154,11 @@ switched on. Without any setting it offers power, today, 24 h and week (see
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>week</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">Week</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">since the first day of the week as set in your Home Assistant profile</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>last_week</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Last week</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">the whole week before</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>7d</code></p></td>
@@ -161,12 +171,60 @@ switched on. Without any setting it offers power, today, 24 h and week (see
 <td class="tableblock halign-left valign-top"><p class="tableblock">since the first of the month</p></td>
 </tr>
 <tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>last_month</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Last month</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">the whole month before</p></td>
+</tr>
+<tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>30d</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">30 days</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">the last 30 × 24 hours</p></td>
 </tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>year</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Year</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">since 1 January</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>365d</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">365 days</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">the last 365 × 24 hours</p></td>
+</tr>
 </tbody>
 </table>
+<div class="paragraph">
+<p>Yesterday, last week and last month are over: they end with their last day.
+Just after midnight their last hour is still missing until Home Assistant has
+written it. Once the day after is in the statistics too, the card no longer
+asks for them again.</p>
+</div>
+<div class="paragraph">
+<p><strong>Year and 365 days</strong> are worked out from daily figures: each past day is
+computed once and kept in the browser, yesterday and today are added fresh
+each time. The figures are the same as from one computation over the whole
+period. With either of them switched on, the card loads the missing days in
+the background ten seconds after opening, month by month; after that it
+checks one day every five minutes, so statistics corrected later arrive too.
+The detail window shows monthly bars, the state of charge as a band per month.</p>
+</div>
+<div class="admonitionblock note">
+<table>
+<tr>
+<td class="icon">
+<div class="title">Note</div>
+</td>
+<td class="content">
+<div class="paragraph">
+<p>Only finished daily figures of the configured sensors are kept, no raw data,
+in the browser of each device on its own - for every Home Assistant user of
+that browser. Clearing the browser data empties this store; the card then
+loads again. Safari clears it after seven days without a visit, a private
+window does not keep it. Each new version of the card builds it up once anew.</p>
+</div>
+</td>
+</tr>
+</table>
+</div>
 <div class="paragraph">
 <p>Every period ends at the last statistics Home Assistant has written, a few
 minutes behind the clock. The rolling ones are exact to five minutes; <em>30
@@ -186,8 +244,12 @@ given in W count as W × 1 hour: <code>min_consumer_w: 10</code> hides consumers
 <li><strong>The dots</strong> run on the mean power over the period - its energy divided by
 the time it took - with the usual thresholds, so a month moves like its
 average day, not at top speed.</li>
-<li>Extra values and the state words ("import", "charging") are hidden; their
-room stays, so nothing moves when you switch.</li>
+<li>The state words ("import", "charging") are hidden; their room stays, so
+nothing moves when you switch.</li>
+<li>Extra values at the nodes stay and show the value of now; their tooltip says
+"· now". Inside the grid circle import and export take the place, so a value
+there goes. Per node, <strong>Show in the energy mode too</strong> (<code>nodes.&lt;node&gt;.in_energy:
+false</code>) hides them; their room stays.</li>
 <li>Tapping a node still opens its history.</li>
 </ul>
 </div>
@@ -312,12 +374,27 @@ as a gap, rather than as a measured zero.</p>
 "Month from 10/21" in the chip until a whole month has passed.</p>
 </div>
 <div class="paragraph">
+<p>The window of a single sensor – solar, a PV source, grid, battery, a
+consumer – still shows the whole period from that sensor&#8217;s own start: the bars
+before the card&#8217;s start are grey (measured, but not in the card&#8217;s figure;
+filled-in ones a little paler), the full sum stands on top, and a note below
+names the sensor that sets the card&#8217;s start and the figure the card counts.
+House and rest begin with the card. For year and 365 days the card fetches the
+days before its start in the background; a window opened sooner computes them
+when it opens.</p>
+</div>
+<div class="paragraph">
 <p><strong>How sure a figure is.</strong> Home Assistant&#8217;s statistics can have holes - a
 restart, an integration that was down. The card fills an hour that is missing
 for one of the balance values (PV, import, export, discharge, charge, house)
 from the other five, otherwise from the same hour the day before (or after).
-An hour without PV after a dark hour counts as zero: small inverters switch
-off at night. A figure is then coloured by how much of the period was filled:</p>
+An hour without PV counts as zero when the last PV value measured before it
+was close to zero: small inverters switch off at night. The card looks back
+no further than midnight of the day before; after an evening hour just above
+the threshold, an hour without a value still counts as dark when there was no
+light at that time the day before. If a PV source sends nothing for longer
+(snow, an outage), the time counts as filled. A figure is then
+coloured by how much of the period was filled:</p>
 </div>
 <table class="tableblock frame-all grid-all stretch">
 <colgroup>
@@ -355,8 +432,8 @@ statistics (a sensor without a state class) is listed last with a dash.</p>
 </div>
   </main>
 </div>
-<footer class="foot">EnerLens Card · <a href="https://github.com/wawersich/enerlens-card">GitHub</a> · MIT licence</footer>
+<footer class="foot">EnerLens Card · © 2026 Markus Wawersich · <a href="https://github.com/wawersich/enerlens-card">GitHub</a> · MIT licence</footer>
 <script src="../pagefind/pagefind-ui.js"></script>
-<script type="module" src="../assets/site.js?v=48fce614"></script>
+<script type="module" src="../assets/site.js?v=33dcff09"></script>
 </body>
 </html>

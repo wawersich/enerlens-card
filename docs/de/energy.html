@@ -12,7 +12,7 @@
 <link rel="icon" href="../assets/brand/favicon-lupe.svg" type="image/svg+xml">
 <link rel="icon" href="../assets/brand/favicon-lupe-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="../assets/brand/apple-touch-icon.png">
-<link rel="stylesheet" href="../assets/style.css?v=c663ce57">
+<link rel="stylesheet" href="../assets/style.css?v=164579cf">
 <link rel="stylesheet" href="../pagefind/pagefind-ui.css">
 </head>
 <body>
@@ -100,7 +100,7 @@ Zustände</em>: Die Entität muss das Attribut <code>state_class: measurement</c
 <div class="listingblock">
 <div class="content">
 <pre class="highlight"><code class="language-yaml" data-lang="yaml">view:
-  energy_periods: [power, today, 24h, week, 7d, month, 30d]   # beliebig viele</code></pre>
+  energy_periods: [power, today, yesterday, 24h, week, last_week, 7d, month, last_month, 30d, year, 365d]   # beliebig viele</code></pre>
 </div>
 </div>
 <div class="paragraph">
@@ -143,6 +143,11 @@ Woche an (siehe <em>Quick-Buttons</em>):</p>
 <td class="tableblock halign-left valign-top"><p class="tableblock">seit 0 Uhr</p></td>
 </tr>
 <tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>yesterday</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Gestern</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">der ganze Vortag</p></td>
+</tr>
+<tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>24h</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">24 h</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">die letzten 24 Stunden</p></td>
@@ -151,6 +156,11 @@ Woche an (siehe <em>Quick-Buttons</em>):</p>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>week</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">Woche</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">seit dem ersten Wochentag laut deinem Home-Assistant-Profil</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>last_week</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Letzte Woche</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">die ganze Woche davor</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>7d</code></p></td>
@@ -163,12 +173,62 @@ Woche an (siehe <em>Quick-Buttons</em>):</p>
 <td class="tableblock halign-left valign-top"><p class="tableblock">seit dem Monatsersten</p></td>
 </tr>
 <tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>last_month</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Letzter Monat</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">der ganze Monat davor</p></td>
+</tr>
+<tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>30d</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">30 Tage</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">die letzten 30 × 24 Stunden</p></td>
 </tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>year</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Jahr</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">seit dem 1. Januar</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>365d</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">365 Tage</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">die letzten 365 × 24 Stunden</p></td>
+</tr>
 </tbody>
 </table>
+<div class="paragraph">
+<p>Gestern, Letzte Woche und Letzter Monat sind abgeschlossen: Sie enden mit ihrem
+letzten Tag. Kurz nach Mitternacht fehlt dort noch die letzte Stunde, bis Home
+Assistant sie geschrieben hat. Sobald auch der Tag danach in der Statistik
+steht, fragt die Karte sie nicht mehr neu ab.</p>
+</div>
+<div class="paragraph">
+<p><strong>Jahr und 365 Tage</strong> rechnet die Karte aus Tageswerten: Jeder vergangene Tag
+wird einmal berechnet und im Browser gespeichert, gestern und heute kommen
+jedes Mal frisch dazu. Die Zahlen sind dieselben wie bei einer Rechnung über
+den ganzen Zeitraum am Stück. Ist eine der beiden Optionen eingeschaltet, lädt
+die Karte die fehlenden Tage zehn Sekunden nach dem Öffnen im Hintergrund,
+Monat für Monat; danach prüft sie alle fünf Minuten einen Tag nach, damit auch
+nachträglich korrigierte Statistik ankommt. Im Detailfenster stehen Monatsbalken,
+der Ladestand als Band je Monat.</p>
+</div>
+<div class="admonitionblock note">
+<table>
+<tr>
+<td class="icon">
+<div class="title">Hinweis</div>
+</td>
+<td class="content">
+<div class="paragraph">
+<p>Gespeichert werden nur fertige Tageswerte der eingetragenen Sensoren, keine
+Rohdaten, im Browser jedes Geräts für sich - für alle Home-Assistant-Nutzer,
+die denselben Browser nutzen. Löschen der Browserdaten leert diesen Speicher;
+die Karte lädt dann neu. Safari löscht ihn nach sieben Tagen ohne Besuch, ein
+privates Fenster behält ihn nicht. Mit jeder neuen Version der Karte wird er
+einmal neu aufgebaut.</p>
+</div>
+</td>
+</tr>
+</table>
+</div>
 <div class="paragraph">
 <p>Jeder Zeitraum endet bei der letzten Statistik, die Home Assistant geschrieben
 hat, ein paar Minuten hinter der Uhr. Die rollenden sind auf fünf Minuten
@@ -190,8 +250,12 @@ gelten als W × 1 Stunde: <code>min_consumer_w: 10</code> blendet Verbraucher un
 <li><strong>Die Punkte</strong> laufen nach der mittleren Leistung im Zeitraum - Energie
 geteilt durch die Zeit - mit den üblichen Schwellen; ein Monat bewegt sich
 wie sein Durchschnittstag, nicht mit Höchstgeschwindigkeit.</li>
-<li>Zusatzwerte und Zustandswörter („Bezug", „lädt") sind ausgeblendet; ihr Platz
-bleibt, beim Umschalten verschiebt sich nichts.</li>
+<li>Die Zustandswörter („Bezug", „lädt") sind ausgeblendet; ihr Platz bleibt,
+beim Umschalten verschiebt sich nichts.</li>
+<li>Zusatzwerte an den Knoten bleiben stehen und zeigen den Wert von jetzt; ihr
+Tooltip sagt „· jetzt“. Im Kreis am Netz stehen dort Bezug und Einspeisung,
+ein Wert dort entfällt. Je Knoten blendet <em>Auch im Energie-Modus zeigen</em>
+(<code>nodes.&lt;knoten&gt;.in_energy: false</code>) sie aus; ihr Platz bleibt.</li>
 <li>Antippen eines Knotens öffnet weiterhin seinen Verlauf.</li>
 </ul>
 </div>
@@ -322,6 +386,16 @@ aus der Statistik heraus, statt ihn als gemessene Null einzutragen.</p>
 „Monat ab 21.10." im Chip, bis ein ganzer Monat vorbei ist.</p>
 </div>
 <div class="paragraph">
+<p>Das Fenster eines einzelnen Sensors – PV, PV-Quelle, Netz, Batterie,
+Verbraucher – zeigt trotzdem den ganzen Zeitraum ab dessen eigenem Beginn: Die
+Balken vor dem Beginn der Karte sind grau (gemessen, aber nicht im Wert der
+Karte; ergänzte etwas heller), oben steht die volle Summe, darunter ein Hinweis,
+welcher Sensor den Beginn der Karte bestimmt und welchen Wert die Karte zählt.
+Haus und Rest beginnen mit der Karte. Bei Jahr und 365 Tagen holt die Karte die
+Tage vor ihrem Beginn im Hintergrund; ist das Fenster schneller, rechnet es sie
+beim Öffnen nach.</p>
+</div>
+<div class="paragraph">
 <p><strong>Wie sicher ein Wert ist.</strong> Die Statistik von Home Assistant kann Löcher haben</p>
 </div>
 <div class="ulist">
@@ -329,8 +403,13 @@ aus der Statistik heraus, statt ihn als gemessene Null einzutragen.</p>
 <li>ein Neustart, eine Integration, die ausgefallen war. Fehlt in einer Stunde
 einer der Bilanzwerte (PV, Bezug, Einspeisung, Entladen, Laden, Haus), ergänzt
 die Karte ihn aus den anderen fünf, sonst aus derselben Stunde des Vortags (oder
-Folgetags). Eine Stunde ohne PV nach einer dunklen Stunde zählt als null:
-kleine Wechselrichter schalten nachts ab. Ein Wert wird dann danach gefärbt, wie
+Folgetags). Eine Stunde ohne PV zählt als null, wenn der letzte gemessene
+PV-Wert davor fast null war: kleine Wechselrichter schalten nachts ab. Die Karte
+schaut dafür höchstens bis Mitternacht des Vortags zurück; nach einer Abendstunde
+knapp über der Schwelle zählt eine Stunde ohne Wert auch dann als dunkel, wenn
+am Vortag zur selben Zeit kein Licht war. Liefert eine PV-Quelle länger gar
+nichts (Schnee, Ausfall), zählt die Zeit als ergänzt. Ein
+Wert wird dann danach gefärbt, wie
 viel vom Zeitraum ergänzt ist:</li>
 </ul>
 </div>
@@ -371,8 +450,8 @@ Liste.</p>
 </div>
   </main>
 </div>
-<footer class="foot">EnerLens Card · <a href="https://github.com/wawersich/enerlens-card">GitHub</a> · MIT-Lizenz</footer>
+<footer class="foot">EnerLens Card · © 2026 Markus Wawersich · <a href="https://github.com/wawersich/enerlens-card">GitHub</a> · MIT-Lizenz</footer>
 <script src="../pagefind/pagefind-ui.js"></script>
-<script type="module" src="../assets/site.js?v=48fce614"></script>
+<script type="module" src="../assets/site.js?v=33dcff09"></script>
 </body>
 </html>

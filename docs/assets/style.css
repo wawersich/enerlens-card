@@ -233,6 +233,9 @@ table.tableblock p { margin: 0; }
   --pagefind-ui-border: var(--line);
   --pagefind-ui-tag: var(--bg-soft);
   position: relative;
+  /* Pagefind builds its 48 px box only after the page has loaded; keeping
+     the room free stops the header growing and everything below jumping. */
+  min-height: 48px;
 }
 .search .pagefind-ui__drawer {
   position: absolute;

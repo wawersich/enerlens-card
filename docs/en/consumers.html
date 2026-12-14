@@ -12,7 +12,7 @@
 <link rel="icon" href="../assets/brand/favicon-lupe.svg" type="image/svg+xml">
 <link rel="icon" href="../assets/brand/favicon-lupe-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="../assets/brand/apple-touch-icon.png">
-<link rel="stylesheet" href="../assets/style.css?v=c663ce57">
+<link rel="stylesheet" href="../assets/style.css?v=164579cf">
 <link rel="stylesheet" href="../pagefind/pagefind-ui.css">
 </head>
 <body>
@@ -58,7 +58,7 @@
 <div class="paragraph">
 <p>Like the nodes, every consumer in the list can show more than its power: a
 ring around its icon, a thin bar at the top or bottom of the row, an icon that
-fills. It can also be pinned to the top or bottom, kept in the list always or
+fills, and values as text below name and power. It can also be pinned to the top or bottom, kept in the list always or
 under a condition, and highlighted.</p>
 </div>
 <div class="paragraph">
@@ -66,58 +66,18 @@ under a condition, and highlighted.</p>
 and highlighted; while it does not charge it shows the car&#8217;s state of charge.
 The heat pump runs and rests - at rest the hot-water temperature stands in
 place of the power, its bars show hot water and flow. The buffer tank fills,
-the 3D printer shows its progress, the washing machine stands at the bottom.</p>
+the 3D printer shows its progress, the washing machine stands at the bottom. The switches above the card take
+single parts away or add values as text and frames; below it is the YAML.</p>
 </div>
-<div class="card-demo" data-demo="consumers" data-yaml="off"></div>
+<div class="card-demo" data-demo="consumers" data-controls="cring,cbars,cfill,cvalues,cidle,cpin,chigh,cframe"></div>
 <div class="paragraph">
 <p><strong>Hover an icon or a bar with the mouse:</strong> its value shows with its label, such
 as "Hot water 52 °C" - in this demo too. A tap on the row opens Home
 Assistant&#8217;s window with the history of the power and of every extra value.</p>
 </div>
 <div class="paragraph">
-<p>This is the YAML:</p>
-</div>
-<div class="listingblock">
-<div class="content">
-<pre class="highlight"><code class="language-yaml" data-lang="yaml">consumers:
-  - entity: sensor.wallbox_power
-    name: Wallbox
-    position: top                            # pinned to the top
-    show: always                             # always in the list
-    highlight: { bold: true, band: true }
-    indicators:
-      ring: { entity: sensor.car_battery_level }
-      idle_value: ring                       # without power: the charge
-  - entity: sensor.heat_pump_power
-    name: Heat pump
-    min_w: 40
-    show: always
-    indicators:
-      bar_top: { entity: sensor.hot_water, min: 40, max: 60, label: Hot water }
-      bar_bottom:
-        entity: sensor.flow_temperature
-        min: 20
-        max: 55
-        label: Flow
-        color: "#e53935"                     # a colour of its own
-      idle_value: bar_top                    # below 40 W: "52 °C"
-  - entity: sensor.heating_rod_power
-    name: Buffer tank
-    icon: mdi:water-boiler
-    indicators:
-      fill: { entity: sensor.buffer_charge, label: Charge }
-  - entity: sensor.printer_power
-    name: 3D printer
-    indicators:
-      bar_top: { entity: sensor.print_progress, label: Print progress }
-  - entity: sensor.washing_machine_power
-    position: bottom
-    highlight: { band: true }</code></pre>
-</div>
-</div>
-<div class="paragraph">
 <p>In the editor all of this is under the consumer&#8217;s <strong>Display</strong>; the colours of
-ring and bars under <strong>Colours</strong>. The heat pump of the example looks like this
+ring and bars under <strong>Colours</strong>. The heat pump of the demo looks like this
 there - pinned to the top, with a colour band, hot water as the top bar:</p>
 </div>
 <div class="imageblock only-light">
@@ -133,7 +93,7 @@ there - pinned to the top, with a colour band, hot water as the top bar:</p>
 </div>
 </div>
 <div class="sect1">
-<h2 id="indicators"><a class="anchor" href="#indicators"></a>Indicators</h2>
+<h2 id="indicators"><a class="anchor" href="#indicators"></a>Indicators (ring, bars &amp; fill)</h2>
 <div class="sectionbody">
 <div class="paragraph">
 <p>The ring is one of four indicators every consumer can have, one at a time or
@@ -153,7 +113,7 @@ together, with no extra room in the row:</p>
 <tbody>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>ring</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">ring around the icon or colour dot</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">ring around the icon or colour dot (in the editor <em>Icon ring</em>)</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>bar_top</code>, <code>bar_bottom</code></p></td>
@@ -161,7 +121,7 @@ together, with no extra room in the row:</p>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>fill</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">the colour dot fills from below; with an icon, a field behind it does</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">the colour dot fills from below; with an icon, a field behind it does (in the editor <em>Icon fill</em>)</p></td>
 </tr>
 </tbody>
 </table>
@@ -199,15 +159,120 @@ on the row opens the window with the power and below it every value in a chart
 of its own.</p>
 </div>
 <div class="paragraph">
-<p><strong>Energy mode:</strong> the indicators are left out there, like the extra values at the
-nodes. With <code>in_energy: true</code> they stay and show the value of now; the tooltip
-then says "· now", the value column keeps showing kWh.</p>
+<p><strong>Energy mode:</strong> the indicators stay there and show the value of now; the tooltip
+says "· now", the value column keeps showing kWh. With <code>in_energy: false</code> (in
+the editor <em>Show extra values and indicators in the energy mode too</em>) they are left out; their room stays.</p>
 </div>
 <div class="paragraph">
 <p><strong>Older spellings:</strong> <code>charge</code> (with <code>soc</code> and <code>label</code>) means a ring from 0 to
 100 % with <code>idle_value: ring</code> and <code>in_energy: true</code>; <code>charge.show</code> with
 <code>plugged</code> and <code>unplugged</code> means <code>show</code> and <code>condition</code>. Both still work.
 Changing the consumer in the editor writes it in the new form.</p>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="values"><a class="anchor" href="#values"></a>Extra values as text</h2>
+<div class="sectionbody">
+<div class="paragraph">
+<p>Below name and power a row can show any number of values as text, two side by
+side: the first, third … on the left under the name, the second, fourth …
+flush right under the power. The row grows for them, nothing else changes.
+Typical are today&#8217;s kWh, a temperature, a device&#8217;s status:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlight"><code class="language-yaml" data-lang="yaml">consumers:
+  - entity: sensor.wallbox_power
+    name: Wallbox
+    indicators:
+      values:
+        - { entity: sensor.wallbox_energy_today, prefix: today, decimals: 1 }
+        - { entity: sensor.car_soc, prefix: Car }
+        - { entity: sensor.wallbox_status }</code></pre>
+</div>
+</div>
+<div class="ulist">
+<ul>
+<li><strong><code>entity</code></strong> is any entity. The card computes nothing: to see today&#8217;s kWh you
+need an entity for it, such as a utility meter (helper <em>Utility meter</em> on the
+energy sensor).</li>
+<li><strong><code>prefix</code></strong> stands in grey before the value; without it only the value shows.</li>
+<li><strong><code>decimals</code></strong> as for the extra values at the nodes (<code>ha</code>, <code>0</code>–<code>3</code>,
+<code>sig2</code>–<code>sig4</code>).</li>
+<li>A value that is unavailable shows "—". Values always show the current
+state, also in the average views.</li>
+<li>With the mouse over a value it shows with its name; a tap opens the row&#8217;s
+window, with a chart for each numeric value. Words like "charging" stand in
+the row only.</li>
+<li>In the energy mode they stay like the other indicators (with "· now" in the
+tooltip); <code>in_energy: false</code> hides them, their room stays.</li>
+<li>Values do not keep a row in the list. To see them at 0 W as well, set <em>Show
+in the list</em> to <em>always</em> or a condition (see below).</li>
+<li>The rest row can have values too, e.g. the outside temperature.</li>
+<li>An entry without entity (<code>- {}</code>) is a <strong>placeholder</strong>: it keeps its place
+free and shows nothing. That puts a value under the power on purpose, e.g.
+<code>values: [ {}, { entity: sensor.dhw_temperature, prefix: DHW } ]</code>. In the
+editor, simply leave the entity empty.</li>
+</ul>
+</div>
+<div class="paragraph">
+<p>In the editor they are with the consumer under <em>Extra values</em>: <em>Add extra
+value</em>, then entity, prefix and decimals; drag to change the order.</p>
+</div>
+<div class="paragraph">
+<p><strong>Frame:</strong> with <code>list.consumer_frame: true</code> (in the editor under <em>Display</em>, <em>Frame around consumer entries</em>) each row - the rest too - stands in a rounded frame of its colour,
+like a pill. It suits a few consumers with several values best. The fan line
+ends at the frame; a band (<em>Highlight</em>) tints the area inside. The PV rows have
+a switch of their own: <code>list.solar_frame: true</code> (<em>Frame around PV rows</em>, right
+below the consumers' switch) frames each PV row in its source&#8217;s colour. Each list is
+framed on its own.</p>
+</div>
+<div class="paragraph">
+<p>Single entries get their frame with <code>frame: true</code> on the consumer or the rest
+(in the editor under the entry&#8217;s <em>Display</em>: <em>Frame around this entry</em>) - say a
+pinned, highlighted consumer. With <code>list.consumer_frame</code> on, every entry has one anyway
+and the entry&#8217;s switch is greyed out. The other rows - PV rows without frame
+too - are indented so marks,
+names and values stand one below the other; a band on a row without frame takes
+the same shape, without the line.</p>
+</div>
+<div class="paragraph">
+<p>The rows can also stand on an arc (<code>list.arc</code>). The lines leave the circle
+radially; with <code>flow.radial: false</code> from one point while there is room, and
+apart the tighter it gets - see <em>Arrangements</em>.</p>
+</div>
+<div class="paragraph">
+<p><strong>History line:</strong> with <code>list.history.consumers: true</code> (editor: <em>Display</em>, <em>History
+line for consumers</em>) each consumer row - the rest too - shows a small line of
+its rough power over the last 12 hours, each on its own scale: it shows <strong>when</strong>
+something ran; how much is in the figure. The data comes from Home Assistant&#8217;s
+five-minute statistics; the tooltip names the highest five-minute mean.
+<code>list.history.solar</code> does the same for the PV rows. The line stands next to the
+power where there is room, otherwise below the row (<code>place</code>); the span is 1 to
+24 hours (<code>hours</code>). In the energy mode there is no line; its room stays. Only sensors that measure
+power get a line. In the editor&#8217;s preview and while the dashboard is being
+edited it is loaded once and not updated after that.</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlight"><code class="language-yaml" data-lang="yaml">list:
+  history:
+    consumers: true
+    solar: true
+    place: auto      # auto | inline | below
+    hours: 12        # 1 to 24</code></pre>
+</div>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlight"><code class="language-yaml" data-lang="yaml">consumers:
+  - entity: sensor.wallbox_power
+    position: top
+    highlight:
+      band: true
+    frame: true</code></pre>
+</div>
 </div>
 </div>
 </div>
@@ -331,8 +396,8 @@ values along.</p>
 </div>
   </main>
 </div>
-<footer class="foot">EnerLens Card · <a href="https://github.com/wawersich/enerlens-card">GitHub</a> · MIT licence</footer>
+<footer class="foot">EnerLens Card · © 2026 Markus Wawersich · <a href="https://github.com/wawersich/enerlens-card">GitHub</a> · MIT licence</footer>
 <script src="../pagefind/pagefind-ui.js"></script>
-<script type="module" src="../assets/site.js?v=48fce614"></script>
+<script type="module" src="../assets/site.js?v=33dcff09"></script>
 </body>
 </html>

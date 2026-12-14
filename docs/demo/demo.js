@@ -13,7 +13,7 @@
 
 import { ENERGY_COLOURS, NAMES, THEME, consumers as listOf } from "./shared.js?v=a8f5fbc6";
 
-const ICONS = await fetch(new URL("./icons.json?v=45e1d8f1", import.meta.url)).then((r) => r.json());
+const ICONS = await fetch(new URL("./icons.json?v=44bc9a3d", import.meta.url)).then((r) => r.json());
 
 customElements.define(
   "ha-card",
@@ -53,7 +53,7 @@ customElements.define(
   },
 );
 
-await import("./enerlens-card.js?v=ef292d73");
+await import("./enerlens-card.js?v=9ac17306");
 
 /* What a tap on a node would open in Home Assistant, said instead. */
 const TAP = {
@@ -245,6 +245,11 @@ function statesAt(t, scene, shift = SHIFT) {
   out["sensor.buffer"] = entity("sensor.buffer", Math.round(35 + 55 * heated), "%");
   // Twice per round, so the print visibly moves on (Markus 29.10.2026).
   out["sensor.print"] = entity("sensor.print", Math.round(((round * 2) % 1) * 100), "%");
+  // What the wallbox charged today: rises while it charges, in the first two thirds of the round.
+  // The heat pump's energy of today, rising while it runs; the outdoor temperature.
+  out["sensor.hp_today"] = entity("sensor.hp_today", one(6.3 + 2.4 * Math.min(round * 2, 1)), "kWh", "energy");
+  out["sensor.outdoor"] = entity("sensor.outdoor", one(4.5 + 1.5 * Math.sin(round * 2 * Math.PI)), "°C", "temperature");
+  out["sensor.wb_today"] = entity("sensor.wb_today", one(4.2 + 12 * Math.min(round * 1.5, 1)), "kWh", "energy");
   out["sensor.grid_status"] = {
     entity_id: "sensor.grid_status", state: scene === "outage" ? "not_detected" : "ok",
     attributes: { device_class: "enum", options: ["ok", "not_detected"] }, last_changed: "", last_updated: "",
@@ -308,8 +313,14 @@ function callWS(scene, clock) {
 /* ------------------------------------------------------------ the scenes */
 /** Names of the consumers page (L-20), beside the shared ones. */
 const X = {
-  de: { hot: "Warmwasser", flow: "Vorlauf", buffer: "Pufferspeicher", charge: "Ladung", printer: "3D-Drucker", progress: "Druckfortschritt" },
-  en: { hot: "Hot water", flow: "Flow", buffer: "Buffer tank", charge: "Charge", printer: "3D printer", progress: "Print progress" },
+  de: {
+    hot: "Warmwasser", flow: "Vorlauf", buffer: "Pufferspeicher", charge: "Ladung", printer: "3D-Drucker", progress: "Druckfortschritt",
+    today: "heute", car: "Auto", hotShort: "WW", flowShort: "VL", outdoor: "Außen",
+  },
+  en: {
+    hot: "Hot water", flow: "Flow", buffer: "Buffer tank", charge: "Charge", printer: "3D printer", progress: "Print progress",
+    today: "today", car: "Car", hotShort: "HW", flowShort: "Flow", outdoor: "Outdoor",
+  },
 };
 /** The language of a set of names: the German set has German titles. */
 const lang = (t) => (t.title === "Energie" ? "de" : "en");
@@ -408,8 +419,17 @@ function config(scene, t, data = {}) {
           },
         ],
         layout: data.layout,
-        ...(data.lines ? { flow: { ...base.flow, lines: data.lines } } : {}),
-        list: { solar: data.pvRows, enabled: data.list },
+        // Radial lines are the card's default (L-16): only an off is written.
+        ...(data.lines || data.radial === false
+          ? { flow: { ...base.flow, ...(data.lines ? { lines: data.lines } : {}), ...(data.radial === false ? { radial: false } : {}) } }
+          : {}),
+        list: {
+          solar: data.pvRows,
+          enabled: data.list,
+          // The demo's one frame switch frames both lists (LZ-8).
+          ...(data.frame ? { consumer_frame: true, ...(data.pvRows ? { solar_frame: true } : {}) } : {}),
+          ...(data.arc ? { arc: true } : {}),
+        },
         ...(data.expanded ? { view: { ...base.view, expanded: data.expanded.split(",") } } : {}),
       };
     case "period":
@@ -466,55 +486,25 @@ function config(scene, t, data = {}) {
         entities: { ...split, grid_status: { entity: "sensor.grid_status", outage: ["not_detected"], ok: ["ok"] } },
       };
     case "consumers":
-      // Every extra value at once, with pinning and highlighting (L-18 to L-20).
+      // Every extra value at once, with pinning and highlighting (L-18 to L-20);
+      // the switches above the card (data-controls) take parts away.
+      return { ...base, ...consumersScene(t, data), view: { ...base.view, energy_periods: ["power"], modes: ["current"] } };
+    case "pills": {
+      // The start page: few consumers, each in its frame, on an arc around
+      // the house, with several values as text and radial lines (LZ-8,
+      // LZ-17, L-16); the switches take the three apart.
+      const c = consumersScene(t, {
+        cvalues: "on", cframe: data.pframe ?? "on", cpin: "on", chigh: "band", cbars: "off",
+        cring: "on", cfill: "on", cidle: "value",
+      });
       return {
         ...base,
-        consumers: [
-          {
-            entity: "sensor.wb",
-            name: t.wb,
-            icon: "mdi:ev-station",
-            position: "top",
-            show: "always",
-            highlight: { bold: true, band: true },
-            indicators: { ring: { entity: "sensor.car" }, idle_value: "ring" },
-          },
-          {
-            entity: "sensor.hp",
-            name: t.c1,
-            icon: "mdi:heat-pump-outline",
-            min_w: 40,
-            show: "always",
-            indicators: {
-              bar_top: { entity: "sensor.hot_water", min: 40, max: 60, label: X[lang(t)].hot },
-              bar_bottom: {
-                entity: "sensor.flow_temp",
-                min: 20,
-                max: 55,
-                label: X[lang(t)].flow,
-                color: "#e53935",
-              },
-              idle_value: "bar_top",
-            },
-          },
-          {
-            entity: "sensor.rod",
-            name: X[lang(t)].buffer,
-            icon: "mdi:water-boiler",
-            show: "always",
-            indicators: { fill: { entity: "sensor.buffer", label: X[lang(t)].charge }, idle_value: "fill" },
-          },
-          {
-            entity: "sensor.printer",
-            name: X[lang(t)].printer,
-            icon: "mdi:printer-3d-nozzle",
-            indicators: { bar_top: { entity: "sensor.print", label: X[lang(t)].progress } },
-          },
-          { entity: "sensor.c2", name: t.c2, icon: "mdi:washing-machine", position: "bottom", highlight: { band: true } },
-          { entity: "sensor.c4", name: t.c4, icon: "mdi:fridge-outline" },
-        ],
+        ...c,
+        list: { ...(c.list ?? {}), ...((data.parc ?? "on") === "on" ? { arc: true } : {}) },
+        flow: { ...base.flow, ...((data.pradial ?? "on") === "on" ? {} : { radial: false }) },
         view: { ...base.view, energy_periods: ["power"], modes: ["current"] },
       };
+    }
     case "extras":
       return {
         ...base,
@@ -591,6 +581,96 @@ const speedOf = (step) => {
   return { fast_s: fast, slow_s: Math.round(((fast * 5) / 1.8) * 10) / 10 };
 };
 
+/** The consumers of the "consumers" scene, as the switches set them (L-18 to L-20, LZ-1, LZ-8). */
+function consumersScene(t, data) {
+  const x = X[lang(t)];
+  // Unset (no switches): everything on, as the page describes it.
+  const on = (key, dflt = "on") => (data[key] ?? dflt) !== "off";
+  const bars = data.cbars ?? "both";
+  const high = data.chigh ?? "both";
+  const pin = on("cpin");
+  const idle = (data.cidle ?? "value") === "value";
+  const values = on("cvalues", "off");
+  const ind = (o) => {
+    const out = Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined));
+    // The value column only names an indicator that is there.
+    if (!idle || !out[out.idle_value]) delete out.idle_value;
+    return Object.keys(out).length ? out : undefined;
+  };
+  const row = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined));
+  const highlight = {
+    off: undefined, bold: { bold: true }, band: { band: true }, both: { bold: true, band: true },
+  }[high];
+  const consumers = [
+    row({
+      entity: "sensor.wb",
+      name: t.wb,
+      icon: "mdi:ev-station",
+      position: pin ? "top" : undefined,
+      show: "always",
+      highlight,
+      indicators: ind({
+        ring: on("cring") ? { entity: "sensor.car" } : undefined,
+        values: values
+          ? [{ entity: "sensor.wb_today", prefix: x.today, decimals: 1 }, { entity: "sensor.car", prefix: x.car }]
+          : undefined,
+        idle_value: "ring",
+      }),
+    }),
+    row({
+      entity: "sensor.hp",
+      name: t.c1,
+      icon: "mdi:heat-pump-outline",
+      min_w: 40,
+      show: "always",
+      indicators: ind({
+        bar_top: bars !== "off" ? { entity: "sensor.hot_water", min: 40, max: 60, label: x.hot } : undefined,
+        bar_bottom:
+          bars === "both"
+            ? { entity: "sensor.flow_temp", min: 20, max: 55, label: x.flow, color: "#e53935" }
+            : undefined,
+        values: values
+          ? [
+              { entity: "sensor.hot_water", prefix: x.hotShort },
+              { entity: "sensor.flow_temp", prefix: x.flowShort },
+              // A second line: two values more make the row one line higher (LZ-1).
+              { entity: "sensor.hp_today", prefix: x.today, decimals: 1 },
+              { entity: "sensor.outdoor", prefix: x.outdoor, decimals: 1 },
+            ]
+          : undefined,
+        idle_value: "bar_top",
+      }),
+    }),
+    row({
+      entity: "sensor.rod",
+      name: x.buffer,
+      icon: "mdi:water-boiler",
+      show: "always",
+      indicators: ind({
+        fill: on("cfill") ? { entity: "sensor.buffer", label: x.charge } : undefined,
+        idle_value: "fill",
+      }),
+    }),
+    row({
+      entity: "sensor.printer",
+      name: x.printer,
+      icon: "mdi:printer-3d-nozzle",
+      indicators: ind({
+        bar_top: bars !== "off" ? { entity: "sensor.print", label: x.progress } : undefined,
+      }),
+    }),
+    row({
+      entity: "sensor.c2",
+      name: t.c2,
+      icon: "mdi:washing-machine",
+      position: pin ? "bottom" : undefined,
+      highlight: high === "band" || high === "both" ? { band: true } : undefined,
+    }),
+    { entity: "sensor.c4", name: t.c4, icon: "mdi:fridge-outline" },
+  ];
+  return { consumers, ...(data.cframe === "on" ? { list: { consumer_frame: true } } : {}) };
+}
+
 /** The extra values of the "nodes" scene, as the switches set them (Z-1 ff.). */
 function extraNodes(t, data) {
   const values = {
@@ -656,6 +736,8 @@ function start(host, { dark, lang }) {
   // The outage page's switch picks the values of a day with or without grid.
   const now = () => {
     if (scene === "outagetoggle") return host.dataset.outage === "on" ? "outage" : "live";
+    // The start page's outage card: in the outage until its switch says off.
+    if (scene === "outage") return host.dataset.outage === "off" ? "live" : "outage";
     // The battery-task page's switch picks moment A or B.
     if (scene === "batterytask") return host.dataset.case === "B" ? "taskB" : "taskA";
     return scene;
@@ -704,7 +786,7 @@ export function startDemos(env) {
 }
 
 /* ------------------------------------------------------- the switches
- * data-controls="layout,lines,pvrows,list,time" puts switches above a card. They
+ * data-controls="layout,lines,radial,arc,pvrows,list,time" puts switches above a card. They
  * change what an editor would change - the configuration - or, for the time
  * of day, the invented day. Below the card the YAML of the changes, only
  * what differs from the defaults, as the editor writes it.
@@ -713,7 +795,8 @@ const WORDS = {
   de: {
     layout: "Anordnung", cross: "Kreuz", square_right: "Quadrat · PV rechts", square_left: "Quadrat · PV links",
     triangle: "Dreieck · Haus Mitte", triangle_battery: "Dreieck · Batterie Mitte", lines: "Linienform", curved: "Geschwungen", straight: "Gerade",
-    pvrows: "PV-Liste", list: "Verbraucherliste", on: "An", off: "Aus", time: "Tageszeit (erfundener Tag)",
+    radial: "Linien radial", arc: "Bogenförmige Liste", frame: "Rahmen um Listen-Einträge",
+    pframe: "Rahmen", parc: "Bogenförmige Liste", pradial: "Linien radial", pvrows: "PV-Liste", list: "Verbraucherliste", on: "An", off: "Aus", time: "Tageszeit (erfundener Tag)",
     yaml: "So sieht das in YAML aus:", none: "# alles Standard - nichts einzutragen",
     inside: "Zusatzwert im Kreis", above: "über dem Icon", below: "unter dem Wert",
     label: "Zusatzwert beim Text", plain: "ohne Vorsatz", prefix: "mit Vorsatz",
@@ -727,11 +810,16 @@ const WORDS = {
     outage: "Netzausfall",
     case: "Moment", c_A: "A · Akku entlädt bei Einspeisung", c_B: "B · Akku lädt bei Netzbezug",
     task: "Aufgabe des Akkus", t_zero_grid: "zero_grid (Standard)", t_supply_house: "supply_house",
+    cring: "Ring (Wallbox)", cbars: "Balken (Wärmepumpe, Drucker)", b_off: "Aus", b_top: "oben", b_both: "oben und unten",
+    cfill: "Füllung (Puffer)", cvalues: "Werte als Text", cidle: "Wertspalte ohne Leistung",
+    i_value: "Zusatzwert", i_power: "Leistung", cpin: "Anpinnen oben/unten",
+    chigh: "Hervorheben", h_off: "Aus", h_bold: "fett", h_band: "Farbband", h_both: "beides", cframe: "Rahmen um Verbraucher-Einträge",
   },
   en: {
     layout: "Arrangement", cross: "Cross", square_right: "Square · solar right", square_left: "Square · solar left",
     triangle: "Triangle · house centre", triangle_battery: "Triangle · battery centre", lines: "Line form", curved: "Curved", straight: "Straight",
-    pvrows: "PV list", list: "Consumer list", on: "On", off: "Off", time: "Time of day (invented day)",
+    radial: "Radial lines", arc: "Arched list", frame: "Frame around list entries",
+    pframe: "Frame", parc: "Arched list", pradial: "Radial lines", pvrows: "PV list", list: "Consumer list", on: "On", off: "Off", time: "Time of day (invented day)",
     yaml: "This is the YAML:", none: "# all defaults - nothing to set",
     inside: "Extra value in the circle", above: "above the icon", below: "below the value",
     label: "Extra value with the label", plain: "without prefix", prefix: "with prefix",
@@ -745,16 +833,22 @@ const WORDS = {
     outage: "Grid outage",
     case: "Moment", c_A: "A · battery discharges during export", c_B: "B · battery charges during import",
     task: "Battery task", t_zero_grid: "zero_grid (default)", t_supply_house: "supply_house",
+    cring: "Ring (wallbox)", cbars: "Bars (heat pump, printer)", b_off: "Off", b_top: "top", b_both: "top and bottom",
+    cfill: "Fill (buffer)", cvalues: "Values as text", cidle: "Value column without power",
+    i_value: "Extra value", i_power: "Power", cpin: "Pin top/bottom",
+    chigh: "Highlight", h_off: "Off", h_bold: "bold", h_band: "colour band", h_both: "both", cframe: "Frame around consumer entries",
   },
 };
 
 function controls(host, card, lang, { set, feed, clock }) {
   const w = WORDS[lang] ?? WORDS.en;
   const state = {
-    layout: "cross", lines: undefined, pvRows: true, list: true, expanded: host.dataset.expanded,
+    layout: "cross", lines: undefined, radial: true, frame: false, arc: false, pvRows: true, list: true, expanded: host.dataset.expanded,
     inside: "above", label: "prefix", weight: "normal", size: "100", name: "on", word: "on",
     ring: "overtake", design: "electron", dots: 5, speed: SPEED_DEFAULT, dotsize: 100,
     task: "zero_grid",
+    cring: "on", cbars: "both", cfill: "on", cvalues: "off", cidle: "value", cpin: "on", chigh: "both", cframe: "off",
+    pframe: "on", parc: "on", pradial: "on",
   };
   // The extra-value switches: name, values, the state key they set.
   const EXTRAS = [
@@ -764,6 +858,12 @@ function controls(host, card, lang, { set, feed, clock }) {
     ["ring", ["overtake", "fade", "jump"]],
     ["design", ["none", "kugeln", "partylicht", "leuchtpunkte", "electron", "proton", "neutrino"], "d_"],
     ["task", ["zero_grid", "supply_house"], "t_"],
+    // The consumers page (L-18 to L-20, LZ-1, LZ-8).
+    ["cring", ["on", "off"]], ["cbars", ["off", "top", "both"], "b_"], ["cfill", ["on", "off"]],
+    ["cvalues", ["off", "on"]], ["cidle", ["value", "power"], "i_"], ["cpin", ["on", "off"]],
+    ["chigh", ["off", "bold", "band", "both"], "h_"], ["cframe", ["off", "on"]],
+    // The start page's framed rows on an arc (LZ-8, LZ-17, L-16).
+    ["pframe", ["on", "off"]], ["parc", ["on", "off"]], ["pradial", ["on", "off"]],
   ];
   // Sliders: range, and what the label says of a value.
   const decimal = (x) => x.toLocaleString(lang, { maximumFractionDigits: 1 });
@@ -865,6 +965,21 @@ function controls(host, card, lang, { set, feed, clock }) {
             state.lines = v === (state.layout === "cross" ? "curved" : "straight") ? undefined : v;
             apply();
           }),
+        want.includes("radial") &&
+          choice(w.radial, ["off", "on"], state.radial ? "on" : "off", (v) => {
+            state.radial = v === "on";
+            apply();
+          }),
+        want.includes("frame") &&
+          choice(w.frame, ["off", "on"], state.frame ? "on" : "off", (v) => {
+            state.frame = v === "on";
+            apply();
+          }),
+        want.includes("arc") &&
+          choice(w.arc, ["off", "on"], state.arc ? "on" : "off", (v) => {
+            state.arc = v === "on";
+            apply();
+          }),
         want.includes("pvrows") &&
           choice(w.pvrows, ["on", "off"], state.pvRows ? "on" : "off", (v) => {
             state.pvRows = v === "on";
@@ -915,6 +1030,12 @@ function controls(host, card, lang, { set, feed, clock }) {
     );
     const out = [];
     if (shown.nodes) out.push(...nodesYaml(shown.nodes));
+    if (want.includes("cring") || want.includes("pframe")) {
+      out.push(...blockYaml("consumers", shown.consumers));
+      const list = [shown.list?.consumer_frame && "  consumer_frame: true", shown.list?.arc && "  arc: true"].filter(Boolean);
+      if (list.length) out.push("list:", ...list);
+      if (want.includes("pframe") && shown.flow?.radial === false) out.push("flow:", "  radial: false");
+    }
     if (want.includes("ring") && state.ring !== "overtake") out.push("ring:", `  animation: ${state.ring}`);
     if (want.includes("task") && state.task !== "zero_grid") out.push("flow:", `  battery_task: ${state.task}`);
     if (want.includes("design")) {
@@ -934,10 +1055,18 @@ function controls(host, card, lang, { set, feed, clock }) {
     const pvRows = want.includes("pvrows") && state.pvRows;
     const noList = want.includes("list") && !state.list;
     if (state.layout !== "cross") out.push(`layout: ${state.layout}`);
-    if (state.lines) out.push("flow:", `  lines: ${state.lines}`);
-    if (pvRows || noList) out.push("list:");
+    const noRadial = want.includes("radial") && !state.radial;
+    const arc = want.includes("arc") && state.arc;
+    const framed = want.includes("frame") && state.frame;
+    if (state.lines || noRadial) out.push("flow:");
+    if (state.lines) out.push(`  lines: ${state.lines}`);
+    if (noRadial) out.push("  radial: false");
+    if (pvRows || noList || arc || framed) out.push("list:");
     if (noList) out.push("  enabled: false");
     if (pvRows) out.push("  solar: true");
+    if (framed) out.push("  consumer_frame: true");
+    if (framed && pvRows) out.push("  solar_frame: true");
+    if (arc) out.push("  arc: true");
     if (state.expanded) out.push("view:", `  expanded: [${state.expanded.split(",").join(", ")}]`);
     yaml.innerHTML = `<span class="demo-label">${w.yaml}</span><pre><code></code></pre>`;
     yaml.querySelector("code").textContent = out.length ? out.join("\n") : w.none;
@@ -954,4 +1083,33 @@ function nodesYaml(nodes) {
     for (const [k, v] of Object.entries(node)) out.push(`    ${k}: ${typeof v === "object" ? flow(v) : v}`);
   }
   return out.length > 1 ? out : [];
+}
+
+/** A block as the docs write it: lists and maps nested, small leaf maps in flow style. */
+function blockYaml(key, value) {
+  const scalar = (v) => (typeof v === "string" && /: |\s#|[{}[\],]|^[\s#&*!|>'"%@`-]|\s$/.test(v) ? JSON.stringify(v) : String(v));
+  const leaf = (v) => v && typeof v === "object" && !Array.isArray(v) && Object.values(v).every((x) => typeof x !== "object");
+  const flow = (o) => `{ ${Object.entries(o).map(([k, v]) => `${k}: ${scalar(v)}`).join(", ")} }`;
+  const out = [];
+  const walk = (k, v, pad, dash = "") => {
+    const head = `${pad}${dash}${k === undefined ? "" : `${k}:`}`;
+    if (Array.isArray(v)) {
+      out.push(head);
+      for (const item of v) {
+        if (leaf(item)) out.push(`${pad}  - ${flow(item)}`);
+        else {
+          // The first key on the dash line, the others below it.
+          const [[k0, v0], ...rest] = Object.entries(item);
+          walk(k0, v0, `${pad}  `, "- ");
+          for (const [k1, v1] of rest) walk(k1, v1, `${pad}    `);
+        }
+      }
+    } else if (leaf(v)) out.push(`${head} ${flow(v)}`);
+    else if (v && typeof v === "object") {
+      out.push(head);
+      for (const [k1, v1] of Object.entries(v)) walk(k1, v1, `${pad}  `);
+    } else out.push(`${head} ${scalar(v)}`);
+  };
+  walk(key, value, "");
+  return out;
 }

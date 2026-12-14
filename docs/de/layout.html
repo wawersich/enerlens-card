@@ -12,7 +12,7 @@
 <link rel="icon" href="../assets/brand/favicon-lupe.svg" type="image/svg+xml">
 <link rel="icon" href="../assets/brand/favicon-lupe-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="../assets/brand/apple-touch-icon.png">
-<link rel="stylesheet" href="../assets/style.css?v=c663ce57">
+<link rel="stylesheet" href="../assets/style.css?v=164579cf">
 <link rel="stylesheet" href="../pagefind/pagefind-ui.css">
 </head>
 <body>
@@ -65,7 +65,7 @@ läuft mit erfundenen Werten und drei PV-Quellen.</p>
 <p>Zum Ausprobieren: Die Schalter über der Karte stellen um, was du im Editor
 umstellen würdest; darunter steht, was davon in YAML landet.</p>
 </div>
-<div class="card-demo" data-demo="arrange" data-controls="layout,lines,pvrows,list"></div>
+<div class="card-demo" data-demo="arrange" data-controls="layout,lines,radial,frame,arc,pvrows,list"></div>
 </div>
 </div>
 <div class="sect1">
@@ -125,9 +125,37 @@ sieht es aus wie das Dreieck · Haus Mitte.</p>
 <h2 id="einstellen"><a class="anchor" href="#einstellen"></a>Einstellen</h2>
 <div class="sectionbody">
 <div class="paragraph">
-<p>Im Editor unter <strong>Darstellung</strong> stehen ganz oben <strong>Anordnung</strong> und <strong>Linienform</strong>.
-Die Linienform ist beim Kreuz geschwungen, bei den anderen Anordnungen gerade;
-beides lässt sich umstellen.</p>
+<p>Im Editor unter <strong>Darstellung</strong> stehen <strong>Anordnung</strong> und <strong>Linienform</strong>, gleich nach
+Erscheinungsbild und Inhaltsbreite. Die Linienform ist beim Kreuz geschwungen,
+bei den anderen Anordnungen gerade; beides lässt sich umstellen.</p>
+</div>
+<div class="paragraph">
+<p><strong>Linien radial</strong> (<code>flow.radial</code>, im Editor <em>Linien radial aus dem Kreis</em>,
+Standard: an): Jede Linie zur Liste verlässt ihren Kreis auf eigenem Radius,
+in Richtung ihrer Zeile, statt dass alle an einem Punkt beginnen. Eine Linie, die einen anderen
+Kreis oder eine Beschriftung streifen würde, dreht zur Liste hin, bis sie frei
+ist; keine zwei Linien kreuzen sich. Steht die Liste unter der Zeichnung,
+kommen die Linien radial aus dem Haus-Symbol. Bei vielen Zeilen auf einer
+schmalen Karte halten die Linien einen kleinen Abstand am Kreis oder teilen
+sich unten einen Austritt und fächern dann auf. Geht es gar nicht ohne
+Kreuzung, nimmt die Karte die Lage mit den wenigsten Kreuzungen.</p>
+</div>
+<div class="paragraph">
+<p>Ausgeschaltet beginnen alle Linien eines Fächers an einem Punkt, solange
+Platz ist. Je enger es wird, desto weiter rücken die Austritte auseinander,
+wie Feldlinien. Steht etwas im Weg, verformt sich der ganze Fächer
+gleichmäßig: Alle Linien biegen später ab, und erst wenn das nicht reicht,
+gehen die Austritte weiter auseinander. Verbraucher- und PV-Linien verhalten
+sich dabei gleich.</p>
+</div>
+<div class="paragraph">
+<p><strong>Bogenförmige Liste</strong> (<code>list.arc</code>, im Editor <em>Bogenförmige Liste</em>): Die Zeilen
+einer Liste – PV-Zeilen und Verbraucher – stehen auf einem gemeinsamen Bogen,
+neben und unter der Zeichnung; bei „Quadrat · PV links“ hat jede Seite ihren
+eigenen. Die Zeilen in der Mitte der Liste bleiben außen, die anderen rücken
+zur Zeichnung hin, höchstens um die Hälfte des freien Raums. Kurze Listen und schmale Karten bekommen
+deshalb nur einen flachen Bogen. Namen und Werte stehen dann nicht mehr
+untereinander. Beide Optionen passen zueinander, jede geht auch allein.</p>
 </div>
 <div class="imageblock only-light">
 <div class="content">
@@ -148,7 +176,10 @@ Einspeisen und Laden. In beiden Dreiecken stehen sie wie beim Kreuz.</p>
 <div class="content">
 <pre class="highlight"><code class="language-yaml" data-lang="yaml">layout: square_left        # cross | square_right | square_left | triangle | triangle_battery
 flow:
-  lines: curved            # curved | straight</code></pre>
+  lines: curved            # curved | straight
+  radial: false            # aus einem Punkt, eng: auseinander (Standard true: radial)
+list:
+  arc: true                # bogenförmige Liste (Standard false)</code></pre>
 </div>
 </div>
 </div>
@@ -180,8 +211,8 @@ sobald eine Breite eingetragen ist.</p>
 </div>
   </main>
 </div>
-<footer class="foot">EnerLens Card · <a href="https://github.com/wawersich/enerlens-card">GitHub</a> · MIT-Lizenz</footer>
+<footer class="foot">EnerLens Card · © 2026 Markus Wawersich · <a href="https://github.com/wawersich/enerlens-card">GitHub</a> · MIT-Lizenz</footer>
 <script src="../pagefind/pagefind-ui.js"></script>
-<script type="module" src="../assets/site.js?v=48fce614"></script>
+<script type="module" src="../assets/site.js?v=33dcff09"></script>
 </body>
 </html>

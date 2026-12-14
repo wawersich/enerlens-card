@@ -12,7 +12,7 @@
 <link rel="icon" href="../assets/brand/favicon-lupe.svg" type="image/svg+xml">
 <link rel="icon" href="../assets/brand/favicon-lupe-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="../assets/brand/apple-touch-icon.png">
-<link rel="stylesheet" href="../assets/style.css?v=c663ce57">
+<link rel="stylesheet" href="../assets/style.css?v=164579cf">
 <link rel="stylesheet" href="../pagefind/pagefind-ui.css">
 </head>
 <body>
@@ -58,7 +58,7 @@
 <div class="paragraph">
 <p>Wie die Knoten kann jeder Verbraucher in der Liste mehr zeigen als seine
 Leistung: einen Ring um sein Icon, einen dünnen Balken oben oder unten in der
-Zeile, ein Icon, das sich füllt. Dazu lässt er sich fest oben oder unten
+Zeile, ein Icon, das sich füllt, und Werte als Text unter Name und Leistung. Dazu lässt er sich fest oben oder unten
 anpinnen, immer oder unter einer Bedingung in der Liste halten und hervorheben.</p>
 </div>
 <div class="paragraph">
@@ -67,9 +67,10 @@ angepinnt und hervorgehoben; lädt sie nicht, zeigt sie den Ladestand des Autos.
 Die Wärmepumpe läuft und ruht – im Ruhezustand steht statt der Leistung die
 Warmwasser-Temperatur da, ihre Balken zeigen Warmwasser und Vorlauf. Der
 Pufferspeicher füllt sich, der 3D-Drucker zeigt seinen Fortschritt, die
-Waschmaschine steht unten.</p>
+Waschmaschine steht unten. Die Schalter über der Karte nehmen einzelne Teile weg oder
+schalten Werte als Text und Rahmen dazu; darunter steht das YAML.</p>
 </div>
-<div class="card-demo" data-demo="consumers" data-yaml="off"></div>
+<div class="card-demo" data-demo="consumers" data-controls="cring,cbars,cfill,cvalues,cidle,cpin,chigh,cframe"></div>
 <div class="paragraph">
 <p><strong>Mit der Maus über ein Icon oder einen Balken fahren:</strong> Dann steht dort der Wert
 mit seiner Bezeichnung, etwa „Warmwasser 52 °C“ – auch hier in der Demo. Ein
@@ -77,49 +78,8 @@ Tipp auf die Zeile öffnet in Home Assistant das Fenster mit dem Verlauf der
 Leistung und jedes Zusatzwerts.</p>
 </div>
 <div class="paragraph">
-<p>So sieht das in YAML aus:</p>
-</div>
-<div class="listingblock">
-<div class="content">
-<pre class="highlight"><code class="language-yaml" data-lang="yaml">consumers:
-  - entity: sensor.wallbox_leistung
-    name: Wallbox
-    position: top                            # fest oben
-    show: always                             # immer in der Liste
-    highlight: { bold: true, band: true }
-    indicators:
-      ring: { entity: sensor.auto_ladestand }
-      idle_value: ring                       # ohne Leistung: der Ladestand
-  - entity: sensor.waermepumpe_leistung
-    name: Wärmepumpe
-    min_w: 40
-    show: always
-    indicators:
-      bar_top: { entity: sensor.warmwasser, min: 40, max: 60, label: Warmwasser }
-      bar_bottom:
-        entity: sensor.vorlauf
-        min: 20
-        max: 55
-        label: Vorlauf
-        color: "#e53935"                     # eigene Farbe
-      idle_value: bar_top                    # unter 40 W: „52 °C“
-  - entity: sensor.heizstab_leistung
-    name: Pufferspeicher
-    icon: mdi:water-boiler
-    indicators:
-      fill: { entity: sensor.puffer_ladung, label: Ladung }
-  - entity: sensor.drucker_leistung
-    name: 3D-Drucker
-    indicators:
-      bar_top: { entity: sensor.druckfortschritt, label: Druckfortschritt }
-  - entity: sensor.waschmaschine_leistung
-    position: bottom
-    highlight: { band: true }</code></pre>
-</div>
-</div>
-<div class="paragraph">
 <p>Im Editor steht das alles beim Verbraucher unter <strong>Darstellung</strong>; die Farben von
-Ring und Balken unter <strong>Farben</strong>. Die Wärmepumpe aus dem Beispiel sieht dort so
+Ring und Balken unter <strong>Farben</strong>. Die Wärmepumpe aus der Demo sieht dort so
 aus – oben angepinnt, mit Farbband, Warmwasser als Balken oben:</p>
 </div>
 <div class="imageblock only-light">
@@ -135,7 +95,7 @@ aus – oben angepinnt, mit Farbband, Warmwasser als Balken oben:</p>
 </div>
 </div>
 <div class="sect1">
-<h2 id="zusatz"><a class="anchor" href="#zusatz"></a>Zusatzanzeigen</h2>
+<h2 id="zusatz"><a class="anchor" href="#zusatz"></a>Zusatzanzeigen (Ring, Balken &amp; Füllung)</h2>
 <div class="sectionbody">
 <div class="paragraph">
 <p>Der Ring ist eine von vier Zusatzanzeigen, die jeder Verbraucher haben kann,
@@ -155,7 +115,7 @@ einzeln oder zusammen und ohne zusätzlichen Platz in der Zeile:</p>
 <tbody>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>ring</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">Ring um Icon bzw. Farbpunkt</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Ring um Icon bzw. Farbpunkt (im Editor <em>Icon-Ring</em>)</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>bar_top</code>, <code>bar_bottom</code></p></td>
@@ -163,7 +123,7 @@ einzeln oder zusammen und ohne zusätzlichen Platz in der Zeile:</p>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>fill</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">Farbpunkt füllt sich von unten; bei einem Icon füllt sich ein Feld dahinter</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Farbpunkt füllt sich von unten; bei einem Icon füllt sich ein Feld dahinter (im Editor <em>Icon-Füllung</em>)</p></td>
 </tr>
 </tbody>
 </table>
@@ -201,9 +161,10 @@ seiner Bezeichnung; ein Tipp auf die Zeile öffnet das Fenster mit der Leistung
 und darunter jedem Zusatzwert in einem eigenen Diagramm.</p>
 </div>
 <div class="paragraph">
-<p><strong>Energie-Modus:</strong> Dort entfallen die Zusatzanzeigen, wie die Zusatzwerte an den
-Knoten. Mit <code>in_energy: true</code> bleiben sie und zeigen den Wert von jetzt; der
-Tooltip sagt dann „· jetzt“, die Wertspalte zeigt weiter kWh.</p>
+<p><strong>Energie-Modus:</strong> Dort bleiben die Zusatzanzeigen stehen und zeigen den Wert von
+jetzt; der Tooltip sagt „· jetzt“, die Wertspalte zeigt weiter kWh. Mit
+<code>in_energy: false</code> (im Editor <em>Zusatzwerte und -anzeigen auch im Energie-Modus zeigen</em>) entfallen sie,
+ihr Platz bleibt.</p>
 </div>
 <div class="paragraph">
 <p><strong>Ältere Schreibweisen:</strong> <code>charge</code> (mit <code>soc</code> und <code>label</code>) bedeutet einen Ring
@@ -211,6 +172,113 @@ von 0 bis 100 % mit <code>idle_value: ring</code> und <code>in_energy: true</cod
 <code>plugged</code> und <code>unplugged</code> bedeutet <code>show</code> und <code>condition</code>. Beides funktioniert
 weiter. Ändert man den Verbraucher im Editor, schreibt er ihn in der neuen
 Form.</p>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="werte"><a class="anchor" href="#werte"></a>Zusatzwerte als Text</h2>
+<div class="sectionbody">
+<div class="paragraph">
+<p>Unter Name und Leistung kann eine Zeile beliebig viele Werte als Text zeigen,
+je zwei nebeneinander: der erste, dritte … links unter dem Namen, der zweite,
+vierte … rechtsbündig unter der Leistung. Die Zeile wird dafür höher, sonst
+ändert sich nichts. Typisch sind die kWh von heute, die Temperatur, der Status
+eines Geräts:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlight"><code class="language-yaml" data-lang="yaml">consumers:
+  - entity: sensor.wallbox_leistung
+    name: Wallbox
+    indicators:
+      values:
+        - { entity: sensor.wallbox_energie_heute, prefix: heute, decimals: 1 }
+        - { entity: sensor.auto_ladestand, prefix: Auto }
+        - { entity: sensor.wallbox_status }</code></pre>
+</div>
+</div>
+<div class="ulist">
+<ul>
+<li><strong><code>entity</code></strong> ist jede beliebige Entität. Die Karte rechnet nichts aus: Wer die
+kWh von heute sehen will, braucht dafür eine Entität, etwa einen
+Verbrauchszähler (Helfer <em>Verbrauchszähler</em> über den Energiesensor).</li>
+<li><strong><code>prefix</code></strong> steht grau vor dem Wert; ohne ihn steht nur der Wert da.</li>
+<li><strong><code>decimals</code></strong> wie bei den Zusatzwerten an den Knoten (<code>ha</code>, <code>0</code>–<code>3</code>,
+<code>sig2</code>–<code>sig4</code>).</li>
+<li>Ein Wert, der nicht verfügbar ist, zeigt „—“. Werte zeigen immer den
+aktuellen Zustand, auch in den Ø-Ansichten.</li>
+<li>Mit der Maus über einem Wert steht er mit seinem Namen da; ein Tipp öffnet
+das Fenster der Zeile, dort mit einem Diagramm je Zahlenwert. Textwerte wie
+„lädt“ stehen nur in der Zeile.</li>
+<li>Im Energie-Modus bleiben sie wie die übrigen Zusatzanzeigen stehen (mit
+„· jetzt“ im Tooltip); <code>in_energy: false</code> blendet sie aus, ihr Platz bleibt.</li>
+<li>Werte halten eine Zeile nicht in der Liste. Wer sie auch bei 0 W sehen will,
+stellt <em>In der Liste anzeigen</em> auf <em>immer</em> oder eine Bedingung (siehe unten).</li>
+<li>Auch die Rest-Zeile kann Werte haben, z. B. die Außentemperatur.</li>
+<li>Ein Eintrag ohne Entität (<code>- {}</code>) ist ein <strong>Platzhalter</strong>: Er hält seinen
+Platz frei und zeigt nichts. So steht ein Wert gezielt unter der Leistung,
+etwa <code>values: [ {}, { entity: sensor.ww_temperatur, prefix: WW } ]</code>. Im
+Editor bleibt dafür einfach die Entität leer.</li>
+</ul>
+</div>
+<div class="paragraph">
+<p>Im Editor stehen sie beim Verbraucher unter <em>Zusatzwerte</em>: <em>Zusatzwert
+hinzufügen</em>, dann Entität, Vorsatz und Stellen; ziehen ändert die Reihenfolge.</p>
+</div>
+<div class="paragraph">
+<p><strong>Rahmen:</strong> Mit <code>list.consumer_frame: true</code> (im Editor unter <em>Darstellung</em> <em>Rahmen um Verbraucher-Einträge</em>) steht jede Zeile – auch der Rest – in einem abgerundeten Rahmen
+ihrer Farbe, wie eine Pille. Das passt besonders zu wenigen Verbrauchern mit
+mehreren Werten. Die Fächerlinie endet am Rahmen; ein Farbband (<em>Hervorheben</em>)
+tönt die Fläche darin. Die PV-Zeilen haben einen eigenen Schalter:
+<code>list.solar_frame: true</code> (<em>Rahmen um PV-Zeilen</em>, direkt unter dem Schalter für die Verbraucher)
+rahmt jede PV-Zeile in der Farbe ihrer Quelle. Jede Liste wird für sich gerahmt.</p>
+</div>
+<div class="paragraph">
+<p>Einzelne Einträge bekommen ihren Rahmen mit <code>frame: true</code> am Verbraucher oder am
+Rest (im Editor unter <em>Darstellung</em> des Eintrags: <em>Rahmen um diesen Eintrag</em>) –
+etwa ein angepinnter, hervorgehobener Verbraucher. Ist <code>list.consumer_frame</code> an, haben ohnehin
+alle einen Rahmen, und der Schalter am Eintrag ist ausgegraut. Die übrigen Zeilen –
+auch PV-Zeilen ohne Rahmen – rücken so ein, dass Marken, Namen und Werte untereinander stehen; ein Farbband an
+einer Zeile ohne Rahmen hat dieselbe Form, nur ohne Linie.</p>
+</div>
+<div class="paragraph">
+<p>Die Zeilen können auch auf einem Bogen stehen (<code>list.arc</code>). Die Linien kommen
+radial aus dem Kreis; mit <code>flow.radial: false</code> aus einem Punkt, solange Platz
+ist, und auseinander, je enger es wird – siehe <em>Anordnungen</em>.</p>
+</div>
+<div class="paragraph">
+<p><strong>Verlaufslinie:</strong> Mit <code>list.history.consumers: true</code> (im Editor unter <em>Darstellung</em>
+<em>Verlaufslinie bei Verbrauchern</em>) zeigt jede Verbraucher-Zeile – auch der Rest –
+eine kleine Linie mit dem ungefähren Leistungsverlauf der letzten 12 Stunden,
+jede auf ihrer eigenen Skala: Man sieht, <strong>wann</strong> etwas lief; wie viel, steht in der
+Zahl. Die Daten kommen aus der 5-Minuten-Statistik von Home Assistant, der Tooltip
+nennt den höchsten 5-Minuten-Mittelwert. <code>list.history.solar</code> tut dasselbe für die
+PV-Zeilen. Die Linie steht automatisch neben der Leistung, wenn Platz ist, sonst
+unter der Zeile (<code>place</code>), der Zeitraum ist 1 bis 24 Stunden (<code>hours</code>).
+Im Energie-Modus gibt es keine Linie, ihr Platz bleibt. Eine Linie bekommen nur
+Sensoren, die eine Leistung messen. In der Vorschau des Editors und im
+Bearbeitungsmodus des Dashboards wird sie einmal geladen und dann nicht mehr
+aktualisiert.</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlight"><code class="language-yaml" data-lang="yaml">list:
+  history:
+    consumers: true
+    solar: true
+    place: auto      # auto | inline | below
+    hours: 12        # 1 bis 24</code></pre>
+</div>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlight"><code class="language-yaml" data-lang="yaml">consumers:
+  - entity: sensor.wallbox_power
+    position: top
+    highlight:
+      band: true
+    frame: true</code></pre>
+</div>
 </div>
 </div>
 </div>
@@ -336,8 +404,8 @@ weiter. Ändert man den Rest im Editor, schreibt er den Eintrag <code>type: rest
 </div>
   </main>
 </div>
-<footer class="foot">EnerLens Card · <a href="https://github.com/wawersich/enerlens-card">GitHub</a> · MIT-Lizenz</footer>
+<footer class="foot">EnerLens Card · © 2026 Markus Wawersich · <a href="https://github.com/wawersich/enerlens-card">GitHub</a> · MIT-Lizenz</footer>
 <script src="../pagefind/pagefind-ui.js"></script>
-<script type="module" src="../assets/site.js?v=48fce614"></script>
+<script type="module" src="../assets/site.js?v=33dcff09"></script>
 </body>
 </html>
