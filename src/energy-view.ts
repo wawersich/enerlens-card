@@ -658,13 +658,68 @@ function percent(share: number, hass: HomeAssistant): string {
   }).format(Math.max(share, 0.01));
 }
 
-export function formatDay(t: number, hass: HomeAssistant, withTime = false): string {
-  return new Intl.DateTimeFormat(hass.locale?.language ?? hass.language, {
-    timeZone: timeZoneOf(hass),
+export function formatDay(
+  t: number,
+  hass: HomeAssistant,
+  withTime = false,
+  now = Date.now(),
+): string {
+  const language = hass.locale?.language ?? hass.language;
+  const timeZone = timeZoneOf(hass);
+  // The year only when it is not the running one - of the place (EM-9).
+  const yearOf = (at: number) =>
+    new Intl.DateTimeFormat("en", { timeZone, year: "numeric" }).format(at);
+  return new Intl.DateTimeFormat(language, {
+    timeZone,
     day: "numeric",
     month: "numeric",
+    ...(yearOf(t) === yearOf(now) ? {} : { year: "numeric" }),
     ...(withTime ? { hour: "2-digit", minute: "2-digit" } : {}),
   }).format(t);
+}
+
+/**
+ * The sensor that sets a late start, as the card names it: the node's name,
+ * a direction's where the node has a sensor for each (EM-9).
+ */
+export function lateSensorName(
+  view: Pick<EnergyView, "lateBy">,
+  config: Config,
+  hass: HomeAssistant,
+): string | undefined {
+  const lateBy = view.lateBy;
+  if (!lateBy) return undefined;
+  const split =
+    ((lateBy === "import" || lateBy === "export") && config.sources.grid.kind === "split") ||
+    ((lateBy === "discharge" || lateBy === "charge") && config.sources.battery.kind === "split");
+  const node: Record<EnergyRole, string> = {
+    solar: "node.solar",
+    import: "node.grid",
+    export: "node.grid",
+    discharge: "node.battery",
+    charge: "node.battery",
+    house: "node.house",
+  };
+  return localize(split ? `detail.${lateBy}` : node[lateBy], hass);
+}
+
+/** The tooltip of a period that begins late: with the sensor, when known (EM-9). */
+export function lateNote(
+  view: Pick<EnergyView, "lateBy" | "from">,
+  period: EnergyPeriod | null | undefined,
+  config: Config,
+  hass: HomeAssistant,
+): string {
+  const date = formatDay(view.from, hass, withClock(period));
+  const sensor = lateSensorName(view, config, hass);
+  return sensor
+    ? localize("energy.late_by", hass, { sensor, date })
+    : localize("energy.late", hass, { date });
+}
+
+/** The time of day belongs to a date only for the periods shown in hours (EM-9). */
+export function withClock(period: EnergyPeriod | null | undefined): boolean {
+  return period === "today" || period === "24h" || period === "yesterday";
 }
 
 export function toView(
@@ -725,7 +780,10 @@ export function toView(
     let mark: EnergyMark;
     if (!r) mark = { tier: 2, note: localize("energy.none", hass) };
     else if (r.since !== undefined) {
-      mark = { tier: 2, note: localize("energy.since", hass, { date: formatDay(r.since, hass) }) };
+      mark = {
+        tier: 2,
+        note: localize("energy.since", hass, { date: formatDay(r.since, hass, withClock(period)) }),
+      };
     } else mark = filled(r.filledShare);
     consumers[id] = mark;
     restTier = Math.max(restTier, mark.tier) as 0 | 1 | 2;
@@ -741,7 +799,9 @@ export function toView(
       else if (r.since !== undefined) {
         mark = {
           tier: 2,
-          note: localize("energy.since", hass, { date: formatDay(r.since, hass) }),
+          note: localize("energy.since", hass, {
+            date: formatDay(r.since, hass, withClock(period)),
+          }),
         };
       } else mark = filled(r.filledShare);
       consumers[id] = mark;
@@ -852,10 +912,6 @@ export function energyChipLabel(
   if (!view?.lateStart || view.period !== period) return name;
   return localize("energy.from", hass, {
     period: name,
-    date: formatDay(
-      view.from,
-      hass,
-      period === "today" || period === "24h" || period === "yesterday",
-    ),
+    date: formatDay(view.from, hass, withClock(period)),
   });
 }

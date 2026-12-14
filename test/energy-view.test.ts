@@ -1,15 +1,18 @@
 /**
  * How the energy mode hands its figures to the drawing (REQ EM-7, EM-8).
  */
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { normalizeConfig } from "../src/config";
 import {
   type EnergyView,
   energyConfig,
   energyEntities,
   energyKey,
+  formatDay,
+  lateNote,
   mainEntities,
   toView,
+  withClock,
 } from "../src/energy-view";
 import type { RawConfig } from "../src/types";
 
@@ -222,5 +225,53 @@ describe("the battery's task on the signed-grid path (EM-8, P-14)", () => {
     expect(run("zero_grid").solar_house).toBeCloseTo(1000, 6);
     expect(run("supply_house").solar_grid).toBeCloseTo(500, 6);
     expect(run("supply_house").solar_house).toBeCloseTo(500, 6);
+  });
+});
+
+describe("the date of a late start (EM-9)", () => {
+  const hass = {
+    states: {},
+    locale: { language: "de", number_format: "language" },
+    language: "de",
+    config: { time_zone: "Europe/Berlin" },
+  } as never;
+  const now = Date.parse("2026-12-14T10:00:00Z");
+
+  it("names the year only when it is not the running one", () => {
+    expect(formatDay(Date.parse("2026-08-09T22:00:00Z"), hass, false, now)).toBe("10.8.");
+    expect(formatDay(Date.parse("2025-12-20T12:00:00Z"), hass, false, now)).toBe("20.12.2025");
+    // The year of the place, not of UTC: 31 December 23:30 UTC is New Year's Day in Berlin.
+    expect(formatDay(Date.parse("2025-12-31T23:30:00Z"), hass, false, now)).toBe("1.1.");
+  });
+
+  it("names the sensor that sets the start in the tooltip, a direction where there are two", () => {
+    const from = Date.parse("2026-08-09T22:00:00Z");
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(now);
+    try {
+      expect(lateNote({ from, lateBy: "house" }, "year", config, hass)).toBe(
+        "Haus hat erst ab 10.8. Statistik, der Zeitraum zählt für alle ab dann",
+      );
+      expect(lateNote({ from, lateBy: "import" }, "365d", config, hass)).toBe(
+        "Bezug hat erst ab 10.8. Statistik, der Zeitraum zählt für alle ab dann",
+      );
+      // Unknown: as before, without a name.
+      expect(lateNote({ from }, "year", config, hass)).toBe(
+        "Statistik erst ab 10.8., der Zeitraum zählt ab dann",
+      );
+      // With the time of day for a period in hours.
+      expect(lateNote({ from, lateBy: "house" }, "today", config, hass)).toContain("00:00");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("gives the time of day only for the periods shown in hours", () => {
+    expect(withClock("today")).toBe(true);
+    expect(withClock("yesterday")).toBe(true);
+    expect(withClock("24h")).toBe(true);
+    for (const p of ["week", "last_week", "7d", "month", "last_month", "30d", "year", "365d"]) {
+      expect(withClock(p as never)).toBe(false);
+    }
   });
 });

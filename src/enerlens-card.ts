@@ -47,8 +47,8 @@ import {
   energyKey,
   fetchEnergy,
   firstWeekday,
-  formatDay,
   hasStatistics,
+  lateNote,
   mainEntities,
   periodKey,
   timeZoneOf,
@@ -1097,10 +1097,7 @@ class EnerLensCard extends LitElement {
       inPeriod: period !== null,
       late,
       waiting,
-      title:
-        late && view
-          ? localize("energy.late", hass, { date: formatDay(view.from, hass, true) })
-          : "",
+      title: late && view ? lateNote(view, period, config, hass) : "",
       onCycle: () => this._cycleEnergy(),
       // Expanded: the date of a late start only in the tooltip, so no value
       // grows when it is picked (QB-14, EM-2).
@@ -1110,10 +1107,7 @@ class EnerLensCard extends LitElement {
         return {
           label: energyChipLabel(p, undefined, hass, unit),
           late: lateHere,
-          title:
-            lateHere && v
-              ? localize("energy.late", hass, { date: formatDay(v.from, hass, true) })
-              : "",
+          title: lateHere && v ? lateNote(v, p, config, hass) : "",
         };
       }),
       selected: order.indexOf(period),
@@ -1899,7 +1893,10 @@ class EnerLensCard extends LitElement {
         config,
         (id) => view?.meanW(id) ?? null,
         this._chargeOf,
-        this._solarMemory.values,
+        // What the PV sources read last, live, says nothing about a period:
+        // a source without a figure is not "off for the night" - while the
+        // period loads the PV shows no 0 kWh (EM-16).
+        undefined,
         this._heldOf,
       );
     }

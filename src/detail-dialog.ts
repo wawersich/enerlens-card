@@ -18,7 +18,13 @@ import {
   periodStart,
   warnTier,
 } from "./energy";
-import { type EnergyView, firstWeekday, formatDay, timeZoneOf } from "./energy-view";
+import {
+  type EnergyView,
+  firstWeekday,
+  formatDay,
+  lateSensorName,
+  timeZoneOf,
+} from "./energy-view";
 import {
   axisStepW,
   formatEnergy,
@@ -2515,24 +2521,7 @@ export class EnerLensDetail extends LitElement {
         ),
       ];
     }
-    // The node's name; a direction's where the node has a sensor for each (EM-9).
-    const lateBy = view.lateBy;
-    let sensor = "—";
-    if (lateBy) {
-      const split =
-        ((lateBy === "import" || lateBy === "export") && config.sources.grid.kind === "split") ||
-        ((lateBy === "discharge" || lateBy === "charge") &&
-          config.sources.battery.kind === "split");
-      const node: Record<EnergyRole, string> = {
-        solar: "node.solar",
-        import: "node.grid",
-        export: "node.grid",
-        discharge: "node.battery",
-        charge: "node.battery",
-        house: "node.house",
-      };
-      sensor = localize(split ? `detail.${lateBy}` : node[lateBy], hass);
-    }
+    const sensor = lateSensorName(view, config, hass) ?? "—";
     // Never "(there —)": without a known figure the note leaves it out.
     const known = values.filter((v) => !v.endsWith("—"));
     return localize(known.length > 0 ? "energy.early" : "energy.early_plain", hass, {

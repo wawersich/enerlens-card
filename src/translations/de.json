@@ -52,6 +52,7 @@
     "none": "Keine Statistik",
     "rest": "Enthält ergänzte, spätere oder fehlende Verbraucherwerte",
     "late": "Statistik erst ab {date}, der Zeitraum zählt ab dann",
+    "late_by": "{sensor} hat erst ab {date} Statistik, der Zeitraum zählt für alle ab dann",
     "early": "Die Karte zählt erst ab {date}, weil {sensor} erst ab dann Statistik hat; nur so geht die Bilanz auf. Die grauen Balken davor sind gemessen, aber nicht im Wert der Karte (dort {values}).",
     "early_plain": "Die Karte zählt erst ab {date}, weil {sensor} erst ab dann Statistik hat; nur so geht die Bilanz auf. Die grauen Balken davor sind gemessen, aber nicht im Wert der Karte.",
     "no_statistics": "Energie-Modus: Nicht alle Hauptsensoren (PV, Netz, Batterie, Haus) haben eine Langzeitstatistik; die Karte bleibt bei der Leistung.",

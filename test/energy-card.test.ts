@@ -46,6 +46,9 @@ const STATES: Record<string, string> = {
   "sensor.gridinv": "0",
   "sensor.gridout": "0",
   "sensor.gridswing": "0",
+  // Two PV sources at dusk, below the threshold of their test.
+  "sensor.roof_dusk": "3",
+  "sensor.balcony_dusk": "2",
 };
 
 /** Hourly means of the day: 2 kW sun, 0.5 kW bought, 1 kW into the battery.
@@ -570,6 +573,29 @@ describe("energy mode on the card (REQ 2.15)", () => {
     expect(hours(asked) - left).toBeLessThanOrEqual(1);
     vi.setSystemTime(NOW);
     document.body.innerHTML = "";
+  });
+
+  it("shows no 0 kWh at the PV of several sources while a fixed period loads (EM-16)", async () => {
+    // Dusk: the sources deliver a few watts, below the threshold.
+    const config = {
+      ...CONFIG,
+      entities: {
+        ...CONFIG.entities,
+        solar: [{ entity: "sensor.roof_dusk" }, { entity: "sensor.balcony_dusk" }],
+      },
+      flow: { min_w: 20 },
+      view: { energy_periods: ["today"] },
+    };
+    let release = () => {};
+    hold = new Promise<void>((r) => {
+      release = r;
+    });
+    const { el } = await mount(config);
+    expect(text(node(el, "solar")?.querySelector(".value"))).not.toContain("0 kWh");
+    expect(text(node(el, "solar")?.querySelector(".value"))).toContain("—");
+    release();
+    hold = undefined;
+    await settle(el);
   });
 
   it("starts the background fill ten seconds after the card appeared, not later (EM-20)", async () => {
