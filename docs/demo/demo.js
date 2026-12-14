@@ -53,7 +53,7 @@ customElements.define(
   },
 );
 
-await import("./enerlens-card.js?v=9ac17306");
+await import("./enerlens-card.js?v=4213f29f");
 
 /* What a tap on a node would open in Home Assistant, said instead. */
 const TAP = {

@@ -37,6 +37,11 @@ the house figure and the PV shares are actually made of.
   progress. Rows can be pinned to the top or bottom, kept in the list and
   highlighted; the remainder too
   ([more](https://wawersich.github.io/enerlens-card/en/consumers.html)).
+- **More in the list:** values as text below a consumer — today's kWh, a
+  temperature, a status —, a small history line of the last hours and a frame
+  in the row's colour, for consumers and PV rows separately. The list can stand
+  on an arc, the lines leave their circle radially
+  ([more](https://wawersich.github.io/enerlens-card/en/consumers.html)).
 - **Extra values at the nodes:** today's yield, self-sufficiency, energy left
   in the battery and anything else an entity provides.
 - **Grid outage:** a red banner and a crossed-out grid node instead of "0 W".

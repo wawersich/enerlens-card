@@ -38,6 +38,11 @@ woraus der Hauswert und die PV-Anteile eigentlich bestehen.
   Fortschritt des 3D-Druckers. Zeilen lassen sich oben oder unten anpinnen, in
   der Liste halten und hervorheben; der Rest ebenso
   ([mehr](https://wawersich.github.io/enerlens-card/de/consumers.html)).
+- **Mehr in der Liste:** Werte als Text unter dem Verbraucher — die kWh von
+  heute, eine Temperatur, ein Status —, eine kleine Verlaufslinie der letzten
+  Stunden und ein Rahmen in der Farbe der Zeile, für Verbraucher und PV-Zeilen
+  getrennt. Die Liste kann im Bogen stehen, die Linien kommen radial aus ihrem
+  Kreis ([mehr](https://wawersich.github.io/enerlens-card/de/consumers.html)).
 - **Zusatzwerte an den Knoten:** Tagesertrag, Autarkie, Restenergie und alles
   andere, was eine Entität hergibt.
 - **Netzausfall:** rote Leiste und durchgestrichener Netz-Knoten statt „0 W“.
