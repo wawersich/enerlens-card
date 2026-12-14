@@ -298,6 +298,48 @@ describe("the editor preview keeps its look across a rebuild (EM-14)", () => {
     expect(energy(card)).toBe("Heute");
   });
 
+  it("asks a closed period again once an option that splits it rests, though it was final (EM-17, EM-14)", async () => {
+    const c = { ...CONFIG, view: { energy_periods: ["power", "last_month"] } };
+    const el = await mount(c);
+    await tapEnergy(el);
+    expect(energy(el)).toBe("Letzter Monat");
+    const hours = () => sent.filter((s) => s === "recorder/statistics_during_period:hour").length;
+    const before = hours();
+    const next = await rebuild(el, { ...c, flow: { min_w: 120 } });
+    await new Promise((r) => setTimeout(r, 2_300));
+    await settle(next);
+    expect(hours()).toBeGreaterThan(before);
+    expect(inner(next)._energyStale).toBe(false);
+  });
+
+  it("takes the last of two quick taps on long periods while typing rests (EM-14)", async () => {
+    const c = { ...CONFIG, view: { energy_periods: ["power", "year", "365d"] } };
+    const el = await mount(c);
+    // Within the two seconds after the configuration came: both taps wait.
+    await tapEnergy(el);
+    await tapEnergy(el);
+    expect(energy(el)).toBe("365 Tage");
+    vi.setSystemTime(Date.now() + 2_500);
+    await new Promise((r) => setTimeout(r, 2_300));
+    await settle(el);
+    expect(inner(el)._energyPending).toBeUndefined();
+    expect(inner(el)._period).toBe("365d");
+  });
+
+  it("does not hold a long period back after an edit that keeps the figures (EM-14)", async () => {
+    const c = { ...CONFIG, view: { energy_periods: ["power", "year"] } };
+    let el = await mount(c);
+    vi.setSystemTime(Date.now() + 5_000);
+    el = await rebuild(el, edited(c));
+    const before = sent.length;
+    await tapEnergy(el);
+    await new Promise((r) => setTimeout(r, 300));
+    await settle(el);
+    expect(sent.slice(before).some((s) => s.startsWith("recorder/statistics_during_period"))).toBe(
+      true,
+    );
+  });
+
   it("does not bring in a period after tapping back to kW (no tap, no fetch)", async () => {
     const c = { ...CONFIG, view: { default_energy: "today" } };
     const el = await mount(c);

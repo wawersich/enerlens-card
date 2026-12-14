@@ -163,6 +163,8 @@ interface PreviewLook {
   energyPending: EnergyPeriod | null | undefined;
   energyStale: boolean;
   energyKey: string;
+  /** When the figures' configuration last changed - kept across a rebuild that keeps it. */
+  energyKeyAt: number;
   energyViews: Map<EnergyPeriod, EnergyView>;
   energyAsked: Map<EnergyPeriod, { at: number; start: number; open: boolean }>;
   statsKey: string;
@@ -560,6 +562,7 @@ class EnerLensCard extends LitElement {
       energyPending: this._energyPending,
       energyStale: this._energyStale,
       energyKey: this._energyKey,
+      energyKeyAt: this._energyKeyAt,
       energyViews: new Map(this._energyViews),
       energyAsked: asked,
       statsKey: this._statsKey,
@@ -620,7 +623,9 @@ class EnerLensCard extends LitElement {
       this._energyChosen = look.energyChosen;
     }
     if (look.energyKey === this._energyKey && !look.energyStale) {
-      // The same entities and splitting: the same figures (EM-4).
+      // The same entities and splitting: the same figures (EM-4) - and no
+      // rest to wait for: nothing was typed that changes them (EM-14).
+      this._energyKeyAt = look.energyKeyAt;
       this._energyViews = new Map(look.energyViews);
       this._energyAsked = new Map(look.energyAsked);
       // A tapped period still on its way when the old card left: asked anew.
@@ -946,6 +951,7 @@ class EnerLensCard extends LitElement {
     if (
       view?.detail &&
       !view.detail.earlyPending &&
+      !this._energyStale &&
       this._fresh(period, hass, now) &&
       (view.final || now - view.fetchedAt < ENERGY_REFRESH_MS)
     ) {
@@ -1007,9 +1013,10 @@ class EnerLensCard extends LitElement {
     const asked = this._energyAsked.get(period);
     // A tap asks again after a failed try at once - only not twice at a time.
     if (asked?.open) return;
-    // A closed period written past its end changes no more (EM-17).
+    // A closed period written past its end changes no more (EM-17) - unless
+    // it was handed over from a configuration typed meanwhile (EM-14).
     const shown = this._energyViews.get(period);
-    if (shown?.final && shown.start === start) return;
+    if (shown?.final && shown.start === start && !this._energyStale) return;
     if (!tapped && asked && asked.start === start && now - asked.at < ENERGY_REFRESH_MS) return;
     // The preview waits until typing rests for two seconds before it fills
     // a year anew (EM-14).
@@ -1018,7 +1025,9 @@ class EnerLensCard extends LitElement {
       if (this._restTimer === undefined) {
         this._restTimer = setTimeout(() => {
           this._restTimer = undefined;
-          if (this.isConnected) this._ensureEnergy(wanted, tapped);
+          // What is wanted when it rests, not what was tapped first.
+          const next = this._energyPending === undefined ? wanted : this._energyPending;
+          if (this.isConnected && next) this._ensureEnergy(next, tapped);
         }, PREVIEW_REST_MS);
       }
       return;
