@@ -57,6 +57,10 @@ der nachts abschaltet, steht dann mit 0 W da. Eine einzelne Quelle hat ihre
 Zeile immer, auch nachts – sie zeigt denselben Wert wie der PV-Knoten und
 trägt die Verlaufslinie.
 
+Mit *Rahmen um PV-Zeilen* (`list.solar_frame`) steht jede PV-Zeile in einem
+Rahmen in der Farbe ihrer Quelle, unabhängig vom Rahmen der Verbraucher. Siehe
+link:consumers.html[Zusatzwerte an den Verbrauchern].
+
 [.only-light]
 image::editor-pv-display-de-light.png["Die Schalter für Verbraucherliste, PV-Liste und Ringe",490]
 

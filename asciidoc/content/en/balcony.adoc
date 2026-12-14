@@ -52,6 +52,10 @@ sources* every source stays, at 0 W too; an inverter that switches off at
 night then stands at 0 W. A single source always has its row, at night too –
 it shows what the PV node shows and carries the history line.
 
+With *Frame around PV rows* (`list.solar_frame`) each PV row stands in a frame
+in its source's colour, independent of the consumers' frame. See
+link:consumers.html[Extra values at the consumers].
+
 [.only-light]
 image::editor-pv-display-en-light.png["The switches for consumer list, PV list and rings",490]
 
