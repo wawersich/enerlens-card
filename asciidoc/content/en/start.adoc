@@ -123,13 +123,14 @@ link:consumers.html[Extra values at the consumers].
 *More values in the list, frames, arc.* Each row of the consumer list can
 carry several values as text - today's kWh, a temperature, the car's state of
 charge - and stand in a frame of its colour; the PV rows have a switch of
-their own for that. The list can stand on an
+their own for that. A small history line shows what ran in the last hours.
+The list can stand on an
 arc. Independently of that, the lines leave their circle
 radially, or from one point while there is room if preferred. Each of these is a switch of its own. See link:consumers.html[Extra values at the consumers]
 and link:layout.html[Arrangements].
 
 ++++
-<div class="card-demo" data-demo="pills" data-controls="pframe,parc,pradial" data-yaml="off"></div>
+<div class="card-demo" data-demo="pills" data-controls="pframe,parc,pradial,phist" data-yaml="off"></div>
 ++++
 
 A *grid outage* is shown, provided the installation reports the grid status.

@@ -5,7 +5,8 @@
 //   - hass.states, renewed every second from one invented day;
 //   - history/history_during_period, so "Ø 2 min" and "Ø 15 min" have their
 //     window filled at once;
-//   - recorder statistics, so the energy button (today, 24 h, week) works;
+//   - recorder statistics, so the energy button and the history lines work
+//     (never a row past now, as in Home Assistant);
 //   - ha-card and ha-icon, whose glyphs come from demo/icons.json, built from
 //     @mdi/js - no request to a third party.
 // A card starts when it scrolls into view; six on one page would otherwise
@@ -53,7 +54,7 @@ customElements.define(
   },
 );
 
-await import("./enerlens-card.js?v=68fd9ab3");
+await import("./enerlens-card.js?v=616ce4fd");
 
 /* What a tap on a node would open in Home Assistant, said instead. */
 const TAP = {
@@ -278,7 +279,8 @@ function callWS(scene, clock) {
     }
     if (msg.type === "recorder/statistics_during_period") {
       const step = STEP[msg.period];
-      const end = msg.end_time ? Date.parse(msg.end_time) : Date.now();
+      // A closed period asks past its end (EM-17); rows stop at now.
+      const end = Math.min(msg.end_time ? Date.parse(msg.end_time) : Date.now(), Date.now());
       const out = Object.fromEntries(msg.statistic_ids.map((id) => [id, []]));
       for (let t = Math.ceil(Date.parse(msg.start_time) / step) * step; t + step <= end; t += step) {
         // A row's mean over its span, sampled every five minutes.
@@ -443,6 +445,8 @@ function config(scene, t, data = {}) {
         ring: { animation: "fade" },
         view: {
           ...base.view,
+          // Yesterday beside the defaults: a closed period (EM-17).
+          energy_periods: ["power", "today", "yesterday", "24h", "week"],
           pv_scales: ["share", "peak"],
           default_pv_scale: "peak",
           expanded: ["energy_periods", "pv_scales"],
@@ -453,7 +457,7 @@ function config(scene, t, data = {}) {
         ...base,
         // Only this card carries a title: it shows energy, the others power.
         title: t.title,
-        view: { ...base.view, default_energy: "24h" },
+        view: { ...base.view, energy_periods: ["power", "today", "yesterday", "24h", "week"], default_energy: "24h" },
       };
     case "ev":
       // A wallbox with its car: the ring always there, the list short.
@@ -491,8 +495,8 @@ function config(scene, t, data = {}) {
       return { ...base, ...consumersScene(t, data), view: { ...base.view, energy_periods: ["power"], modes: ["current"] } };
     case "pills": {
       // The start page: few consumers, each in its frame, on an arc around
-      // the house, with several values as text and radial lines (LZ-8,
-      // LZ-17, L-16); the switches take the three apart.
+      // the house, with several values as text, radial lines and a history
+      // line (LZ-8, LZ-17, L-16, LZ-18); the switches take the four apart.
       const c = consumersScene(t, {
         cvalues: "on", cframe: data.pframe ?? "on", cpin: "on", chigh: "band", cbars: "off",
         cring: "on", cfill: "on", cidle: "value",
@@ -500,7 +504,12 @@ function config(scene, t, data = {}) {
       return {
         ...base,
         ...c,
-        list: { ...(c.list ?? {}), ...((data.parc ?? "on") === "on" ? { arc: true } : {}) },
+        list: {
+          ...(c.list ?? {}),
+          ...((data.parc ?? "on") === "on" ? { arc: true } : {}),
+          // The history line of each row (LZ-18), from the invented day's statistics.
+          ...((data.phist ?? "on") === "on" ? { history: { consumers: true } } : {}),
+        },
         flow: { ...base.flow, ...((data.pradial ?? "on") === "on" ? {} : { radial: false }) },
         view: { ...base.view, energy_periods: ["power"], modes: ["current"] },
       };
@@ -796,7 +805,7 @@ const WORDS = {
     layout: "Anordnung", cross: "Kreuz", square_right: "Quadrat · PV rechts", square_left: "Quadrat · PV links",
     triangle: "Dreieck · Haus Mitte", triangle_battery: "Dreieck · Batterie Mitte", lines: "Linienform", curved: "Geschwungen", straight: "Gerade",
     radial: "Linien radial", arc: "Bogenförmige Liste", frame: "Rahmen um Listen-Einträge",
-    pframe: "Rahmen", parc: "Bogenförmige Liste", pradial: "Linien radial", pvrows: "PV-Liste", list: "Verbraucherliste", on: "An", off: "Aus", time: "Tageszeit (erfundener Tag)",
+    pframe: "Rahmen", parc: "Bogenförmige Liste", pradial: "Linien radial", phist: "Verlaufslinie", pvrows: "PV-Liste", list: "Verbraucherliste", on: "An", off: "Aus", time: "Tageszeit (erfundener Tag)",
     yaml: "So sieht das in YAML aus:", none: "# alles Standard - nichts einzutragen",
     inside: "Zusatzwert im Kreis", above: "über dem Icon", below: "unter dem Wert",
     label: "Zusatzwert beim Text", plain: "ohne Vorsatz", prefix: "mit Vorsatz",
@@ -819,7 +828,7 @@ const WORDS = {
     layout: "Arrangement", cross: "Cross", square_right: "Square · solar right", square_left: "Square · solar left",
     triangle: "Triangle · house centre", triangle_battery: "Triangle · battery centre", lines: "Line form", curved: "Curved", straight: "Straight",
     radial: "Radial lines", arc: "Arched list", frame: "Frame around list entries",
-    pframe: "Frame", parc: "Arched list", pradial: "Radial lines", pvrows: "PV list", list: "Consumer list", on: "On", off: "Off", time: "Time of day (invented day)",
+    pframe: "Frame", parc: "Arched list", pradial: "Radial lines", phist: "History line", pvrows: "PV list", list: "Consumer list", on: "On", off: "Off", time: "Time of day (invented day)",
     yaml: "This is the YAML:", none: "# all defaults - nothing to set",
     inside: "Extra value in the circle", above: "above the icon", below: "below the value",
     label: "Extra value with the label", plain: "without prefix", prefix: "with prefix",
@@ -848,7 +857,7 @@ function controls(host, card, lang, { set, feed, clock }) {
     ring: "overtake", design: "electron", dots: 5, speed: SPEED_DEFAULT, dotsize: 100,
     task: "zero_grid",
     cring: "on", cbars: "both", cfill: "on", cvalues: "off", cidle: "value", cpin: "on", chigh: "both", cframe: "off",
-    pframe: "on", parc: "on", pradial: "on",
+    pframe: "on", parc: "on", pradial: "on", phist: "on",
   };
   // The extra-value switches: name, values, the state key they set.
   const EXTRAS = [
@@ -863,7 +872,7 @@ function controls(host, card, lang, { set, feed, clock }) {
     ["cvalues", ["off", "on"]], ["cidle", ["value", "power"], "i_"], ["cpin", ["on", "off"]],
     ["chigh", ["off", "bold", "band", "both"], "h_"], ["cframe", ["off", "on"]],
     // The start page's framed rows on an arc (LZ-8, LZ-17, L-16).
-    ["pframe", ["on", "off"]], ["parc", ["on", "off"]], ["pradial", ["on", "off"]],
+    ["pframe", ["on", "off"]], ["parc", ["on", "off"]], ["pradial", ["on", "off"]], ["phist", ["on", "off"]],
   ];
   // Sliders: range, and what the label says of a value.
   const decimal = (x) => x.toLocaleString(lang, { maximumFractionDigits: 1 });
@@ -1032,7 +1041,11 @@ function controls(host, card, lang, { set, feed, clock }) {
     if (shown.nodes) out.push(...nodesYaml(shown.nodes));
     if (want.includes("cring") || want.includes("pframe")) {
       out.push(...blockYaml("consumers", shown.consumers));
-      const list = [shown.list?.consumer_frame && "  consumer_frame: true", shown.list?.arc && "  arc: true"].filter(Boolean);
+      const list = [
+        shown.list?.consumer_frame && "  consumer_frame: true",
+        shown.list?.arc && "  arc: true",
+        shown.list?.history?.consumers && "  history:\n    consumers: true",
+      ].filter(Boolean);
       if (list.length) out.push("list:", ...list);
       if (want.includes("pframe") && shown.flow?.radial === false) out.push("flow:", "  radial: false");
     }

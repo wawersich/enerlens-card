@@ -42,6 +42,6 @@ if (search && window.PagefindUI) {
 }
 
 if (document.querySelector(".card-demo")) {
-  const { startDemos } = await import("../demo/demo.js?v=9bdf60ed");
+  const { startDemos } = await import("../demo/demo.js?v=173b5c36");
   startDemos({ dark, lang: root.lang });
 }
