@@ -922,6 +922,42 @@ export const styles = css`
     opacity: 0.7;
   }
 
+  /* House split: a thin bar as wide as the label allows, the figures below. */
+  .split {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 2px;
+    width: min(110px, calc(var(--el-node-size) * 1.5));
+    margin: 2px 0;
+  }
+
+  .split-bar {
+    display: flex;
+    gap: 2px;
+    height: 6px;
+  }
+
+  .split-bar span {
+    flex-basis: 0;
+    min-width: 3px;
+    border-radius: 3px;
+  }
+
+  .split-values {
+    display: flex;
+    justify-content: center;
+    gap: 3px;
+    font-size: 0.9em;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .split-sep,
+  .split-unit {
+    color: var(--secondary-text-color);
+  }
+
   /* Extra values (REQ Z-2, Z-3). Colour, size and weight come inline per field;
      figures line up like the node values. */
   .extra {
