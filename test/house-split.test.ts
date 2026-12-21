@@ -108,11 +108,11 @@ describe("house split on the card", () => {
     expect(parts.map((p) => p.style.background)).toEqual(["#7abbe0", "#e68f4e", "#3a8df7"]);
   });
 
-  it("writes the figures below, the unit once", async () => {
+  it("writes the figures below, without a unit", async () => {
     const root = await mount();
     const spans = root.querySelectorAll(".node.house .split-values span");
     const values = [...spans].map((s) => s.textContent?.trim()).join(" ");
-    expect(values).toBe("1,1 · 3,1 · 19,9 kWh");
+    expect(values).toBe("1,1 · 3,1 · 19,9");
     expect(root.querySelector(".node.house .split")?.getAttribute("aria-label")).toBe(
       "Haus 1,1 kWh, Heizung & Wasser 3,1 kWh, Auto 19,9 kWh",
     );

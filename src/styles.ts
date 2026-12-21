@@ -953,8 +953,7 @@ export const styles = css`
     white-space: nowrap;
   }
 
-  .split-sep,
-  .split-unit {
+  .split-sep {
     color: var(--secondary-text-color);
   }
 

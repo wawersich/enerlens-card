@@ -378,7 +378,7 @@ function renderHits(
 
 /**
  * The house split: a bar whose parts are as long as their share, the figures
- * below in the parts' colours, the unit once at the end. Parts without a
+ * below in the parts' colours, without a unit: the label above has it. Parts without a
  * number are left out; with nothing to show the bar is not drawn.
  */
 function renderSplit(
@@ -399,7 +399,6 @@ function renderSplit(
     minimumFractionDigits: 1,
     maximumFractionDigits: 1,
   });
-  const unit = shown[shown.length - 1].unit;
   const text = shown
     .map((p) => `${p.name ?? p.entity} ${number.format(p.value)} ${p.unit}`)
     .join(", ");
@@ -419,7 +418,7 @@ function renderSplit(
           html`${i > 0 ? html`<span class="split-sep">·</span>` : ""}<span style="color:${p.color ?? "inherit"}"
               >${number.format(p.value)}</span
             >`,
-      )}${unit ? html`<span class="split-unit">${unit}</span>` : ""}
+      )}
     </div>
   </div>`;
 }
