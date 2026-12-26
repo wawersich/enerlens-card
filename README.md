@@ -90,6 +90,12 @@ entities:
 The full guide — setup, every feature and every option — is on the
 [website](https://wawersich.github.io/enerlens-card/en/index.html).
 
+## Related projects
+
+- [Heat Pump Lens Card](https://github.com/jsiegele/heatpump-lens-card) by
+  jsiegele: a heat pump as a live flow diagram, in the style of EnerLens. An
+  independent project; please report questions and problems there.
+
 ## Licence
 
 MIT

@@ -91,6 +91,12 @@ entities:
 Die vollständige Anleitung — Einrichtung, alle Funktionen und alle Optionen —
 steht auf der [Homepage](https://wawersich.github.io/enerlens-card/de/index.html).
 
+## Verwandte Projekte
+
+- [Heat Pump Lens Card](https://github.com/jsiegele/heatpump-lens-card) von
+  jsiegele: eine Wärmepumpe als Live-Flussbild im Stil von EnerLens. Ein
+  unabhängiges Projekt; Fragen und Probleme bitte dort melden.
+
 ## Lizenz
 
 MIT
