@@ -17,7 +17,8 @@ The header has up to four quick buttons; each tap steps to the next value:
 visible consumers. In the filtered list it therefore also holds small consumers
 and those pushed out by the limit. With _every consumer_ only what has no sensor
 of its own is left in it - which shows how much power goes into unknown
-consumers.
+consumers. Minimum power and maximum then hide no consumer. With only _Complete_
+ticked as the list scope that is always so.
 
 This is how they look by default - try them, each tap steps on (the card
 below them is left out here):

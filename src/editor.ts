@@ -2897,8 +2897,21 @@ class EnerLensCardEditor extends LitElement {
       key = "editor_help.list_always_below_both";
     if (item.name.endsWith("_source")) return this._sourceHelp(item.name.slice(0, -7) as Quantity);
     const text = localize(key, this.hass);
+    if (item.name === "min_consumer_w" || item.name === "max_consumers")
+      return this._allListed(text);
     return text === key ? "" : text;
   };
+
+  /**
+   * The list scope fixed to every entry (L-12): the thresholds and the maximum
+   * then hide nothing. Said at their fields - "min_w doesn't work" (issue #49)
+   * was this, two groups away from the field.
+   */
+  private _allListed(help: string): string {
+    const scope = shownLists((this._flat ?? {}) as FlatRecord).scope;
+    if (scope.length !== 1 || scope[0] !== "full") return help;
+    return `${localize("editor_help.all_listed", this.hass)} ${help}`;
+  }
 
   /**
    * Under the choice of a quantity's source: what "derived" does, and for grid
@@ -4947,6 +4960,7 @@ class EnerLensCardEditor extends LitElement {
     if (item.labelKey === "") return "";
     const key = `editor_help.${item.labelKey ?? `consumer_${item.name}`}`;
     const text = localize(key, this.hass);
+    if (item.name === "min_w") return this._allListed(text);
     return text === key ? "" : text;
   };
 

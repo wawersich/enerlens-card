@@ -4,6 +4,14 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+- **Editor: says when a minimum power hides no consumer** (#49). With only
+  *Complete* ticked under *Quick buttons* → *List scope* the list always shows
+  every consumer; the fields for the minimum power and the maximum of
+  consumers now say so.
+
 ## [1.6.0] - 2026-12-26
 
 ### Added

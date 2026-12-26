@@ -412,6 +412,7 @@
   "editor_help": {
     "min_consumer_w": "Consumers and PV sources below this power are hidden; consumers then count towards the remainder. Default: 10 W.",
     "max_consumers": "Only the strongest consumers are listed; the rest are counted together. Empty = all (default).",
+    "all_listed": "Hides no consumer at the moment: under “Quick buttons” → “List scope” only “Complete” is ticked.",
     "update_interval_s": "The figures themselves change at once. Default: 5 seconds.",
     "rest_label": "Name for the part that is not measured individually. Default: \"Other\".",
     "design": "How the travelling dots look. “Plain dots” is a circle and nothing else; the others give it a lighter core and, depending on the design, a glow. Speed and the number of dots follow the power, not the design. Default: plain dots.",

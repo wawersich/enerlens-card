@@ -18,7 +18,8 @@ nächsten Wert:
 Verbraucher. In der gefilterten Liste enthält er deshalb auch kleine und vom
 Limit verdrängte Verbraucher. Mit _alle Verbraucher_ bleibt im Rest nur, was
 keinen eigenen Sensor hat - so sieht man, wie viel Leistung in unbekannten
-Verbrauchern verschwindet.
+Verbrauchern verschwindet. Mindestleistung und Höchstzahl blenden dann keinen
+Verbraucher aus. Ist als Listenumfang nur _Vollständig_ gewählt, gilt das immer.
 
 So sehen sie im Standard aus – zum Ausprobieren, jeder Tipp schaltet weiter
 (die Karte darunter ist hier weggelassen):

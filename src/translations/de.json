@@ -412,6 +412,7 @@
   "editor_help": {
     "min_consumer_w": "Verbraucher und PV-Quellen unterhalb dieser Leistung werden ausgeblendet; Verbraucher zählen dann zum Rest. Standard: 10 W.",
     "max_consumers": "Nur die stärksten Verbraucher erscheinen; alle weiteren zählen zum Rest. Leer = alle (Standard).",
+    "all_listed": "Blendet zurzeit keinen Verbraucher aus: Unter „Quick-Buttons“ → „Listenumfang“ ist nur „Vollständig“ gewählt.",
     "update_interval_s": "Die Werte selbst ändern sich sofort. Standard: 5 Sekunden.",
     "rest_label": "Name für den nicht einzeln gemessenen Anteil. Standard: „Rest“.",
     "design": "Wie die laufenden Punkte aussehen. „Einfache Punkte“ ist ein Kreis ohne alles; die übrigen geben ihm einen hellen Kern und je nach Design ein Glühen. Tempo und Anzahl der Punkte hängen an der Leistung, nicht am Design. Standard: Einfache Punkte.",
