@@ -1757,7 +1757,9 @@ class EnerLensCard extends LitElement {
         this._solarMemory.values,
         this._heldOf,
       );
-      this._tickModel = this._model;
+      // Rows are picked by what the view shows - a period or a mean, not the
+      // live values - or an edit would drop rows until the next tick (L-7, #50).
+      this._tickModel = this._modelForMode(this._hass, this._config);
     }
     if (!previous || previous.updateIntervalS !== this._config.updateIntervalS) {
       this._restartTick();

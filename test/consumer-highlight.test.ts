@@ -105,7 +105,7 @@ describe("the highlighted row (REQ L-19)", () => {
         rest: { tier: 0 as const, note: "" },
       },
     };
-    const gone = buildBreakdown(buildModel(hassWith({}), energy), energy);
+    const gone = buildBreakdown(buildModel(hassWith({}), energy), energy, true);
     expect(gone.entries.find((e) => e.key === "sensor.wallbox")?.highlight).toEqual({
       bold: true,
       band: false,

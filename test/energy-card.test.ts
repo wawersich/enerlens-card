@@ -39,6 +39,8 @@ const STATES: Record<string, string> = {
   // Consumers: one with statistics, one without.
   "sensor.heat": "700",
   "sensor.nostat": "50",
+  // Off right now, but it ran earlier in the period.
+  "sensor.gone": "unavailable",
   // A grid status that reports an outage, for the one test that names it.
   "sensor.grid_state": "off",
   "sensor.gridnet": "0",
@@ -61,6 +63,7 @@ const MEANS: Record<string, number | ((t: number) => number)> = {
   "sensor.in": 1000,
   "sensor.house": 1500,
   "sensor.heat": 600,
+  "sensor.gone": 600,
   // Signed sensors: the grid net import, the battery net charging.
   "sensor.gridnet": 500,
   "sensor.batnet": -1000,
@@ -774,9 +777,11 @@ describe("energy mode on the card (REQ 2.15)", () => {
     vi.setSystemTime(NOW);
   });
 
-  it("lists a consumer without statistics last with a dash, the rest in amber (EM-12)", async () => {
+  it("lists a consumer without statistics last with a dash in the full list, the rest in amber (EM-12)", async () => {
+    localStorage.clear();
     const { el } = await mount({
       ...CONFIG,
+      list: { scope: ["full"] },
       consumers: [
         { entity: "sensor.nostat", name: "Neu" },
         { entity: "sensor.heat", name: "Heizung" },
@@ -787,6 +792,45 @@ describe("energy mode on the card (REQ 2.15)", () => {
     expect(rows.map(text)).toEqual(["Rest 10,8 kWh", "Heizung 7,2 kWh", "Neu —"]);
     expect(rows[0].querySelector(".row-value")?.classList.contains("warn2")).toBe(true);
     expect(rows[2].querySelector(".row-value")?.getAttribute("title")).toBe("Keine Statistik");
+  });
+
+  it("leaves a consumer without statistics out of the filtered list, the rest stays amber (#50)", async () => {
+    localStorage.clear();
+    const { el } = await mount({
+      ...CONFIG,
+      consumers: [
+        { entity: "sensor.nostat", name: "Neu" },
+        { entity: "sensor.heat", name: "Heizung" },
+      ],
+    });
+    await tap(el);
+    const rows = [...(el.shadowRoot?.querySelectorAll(".row") ?? [])];
+    expect(rows.map(text)).toEqual(["Rest 10,8 kWh", "Heizung 7,2 kWh"]);
+    expect(rows[0].querySelector(".row-value")?.classList.contains("warn2")).toBe(true);
+    // The filter button brings it back, with the same remainder.
+    el.shadowRoot?.querySelector<HTMLElement>(".filter-toggle")?.click();
+    await settle(el);
+    const all = [...(el.shadowRoot?.querySelectorAll(".row") ?? [])];
+    expect(all.map(text)).toEqual(["Rest 10,8 kWh", "Heizung 7,2 kWh", "Neu —"]);
+    localStorage.clear();
+  });
+
+  it("keeps selecting by the period after an edit, not by the live values (#50, L-7)", async () => {
+    localStorage.clear();
+    const config = {
+      ...CONFIG,
+      consumers: [
+        { entity: "sensor.nostat", name: "Neu" },
+        { entity: "sensor.gone", name: "Heizung" },
+      ],
+    };
+    const { el } = await mount(config);
+    await tap(el);
+    const rows = () => [...(el.shadowRoot?.querySelectorAll(".row") ?? [])].map(text);
+    expect(rows()).toEqual(["Rest 10,8 kWh", "Heizung 7,2 kWh"]);
+    el.setConfig({ ...config, title: "Typed" });
+    await el.updateComplete;
+    expect(rows()).toEqual(["Rest 10,8 kWh", "Heizung 7,2 kWh"]);
   });
 
   it("crosses the grid symbol out in red during an outage and keeps the figures (EM-6)", async () => {

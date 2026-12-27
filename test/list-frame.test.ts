@@ -417,7 +417,9 @@ describe("frame per entry (LZ-16)", () => {
     const hass = hassWith({ ...LIVE, "sensor.wallbox": "unavailable" });
     const tracker = new ChargeTracker();
     const model = buildModel(hass, cfg, (e) => tracker.state(hass, e));
-    const wallbox = buildBreakdown(model, cfg).entries.find((e) => e.key === "sensor.wallbox");
+    const wallbox = buildBreakdown(model, cfg, true).entries.find(
+      (e) => e.key === "sensor.wallbox",
+    );
     expect(wallbox?.powerUnknown).toBe(true);
     expect(wallbox?.frame).toBe(true);
   });

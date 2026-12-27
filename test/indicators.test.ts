@@ -58,7 +58,7 @@ const PUMP = {
 };
 
 /** The chain the card runs, over successive moments. */
-function rows(cfg: ReturnType<typeof config>, moments: Record<string, string>[]) {
+function rows(cfg: ReturnType<typeof config>, moments: Record<string, string>[], showAll = false) {
   const tracker = new ChargeTracker();
   let hass = hassWith({});
   for (const m of moments) {
@@ -66,7 +66,7 @@ function rows(cfg: ReturnType<typeof config>, moments: Record<string, string>[])
     tracker.observe(hass, cfg.consumers);
   }
   const model = buildModel(hass, cfg, (e) => tracker.state(hass, e));
-  return { hass, breakdown: buildBreakdown(model, cfg), model, tracker };
+  return { hass, breakdown: buildBreakdown(model, cfg, showAll), model, tracker };
 }
 
 function draw(entry: ListEntry, cfg: ReturnType<typeof config>, hass: HomeAssistant) {
@@ -305,7 +305,7 @@ describe("drawing and tooltips (REQ L-20)", () => {
         rest: { tier: 0 as const, note: "" },
       },
     };
-    const { breakdown } = rows(energy, [{ "sensor.ww": "52" }]);
+    const { breakdown } = rows(energy, [{ "sensor.ww": "52" }], true);
     expect(breakdown.entries.find((e) => e.key === "sensor.pump")?.indicators).toBeTruthy();
   });
 });

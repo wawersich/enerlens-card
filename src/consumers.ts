@@ -29,8 +29,8 @@ function select(model: Model, config: Config, showAll: boolean): ListEntry[] {
   // Rows that stay whatever they draw: `show: always` or a condition met
   // (REQ L-18) - a car plugged in, above all when it stands full.
   const held: ListEntry[] = [];
-  // A period's consumer without statistics: listed last with a dash, so it is
-  // seen to be missing rather than silently left out (EM-12).
+  // A period's consumer without statistics, in the full list or held: listed
+  // last with a dash, so it is seen to be missing (EM-12).
   const unknown: ListEntry[] = [];
   const order = new Map<string, number>();
   const position = new Map<string, ConsumerPosition>();
@@ -42,6 +42,10 @@ function select(model: Model, config: Config, showAll: boolean): ListEntry[] {
   order.set(REST_KEY, config.rest?.order ?? model.consumers.length);
   if (config.rest?.position) position.set(REST_KEY, config.rest.position);
   for (const consumer of model.consumers) {
+    const keep = consumer.held === true;
+    // Nothing known is nothing to list: the filter drops it whatever the
+    // threshold, as it does in the power view (L-3, #50).
+    if (!consumer.reading.available && !keep && !showAll) continue;
     if (!consumer.reading.available && config.energy?.consumers[consumer.entity] !== undefined) {
       unknown.push({
         key: consumer.key,
@@ -59,7 +63,6 @@ function select(model: Model, config: Config, showAll: boolean): ListEntry[] {
       });
       continue;
     }
-    const keep = consumer.held === true;
     if (!consumer.reading.available && !keep) continue;
     const w = consumer.reading.available ? consumer.reading.w : 0;
     const threshold = consumer.minW ?? config.minConsumerW;

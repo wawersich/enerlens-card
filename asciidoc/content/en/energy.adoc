@@ -252,4 +252,7 @@ statistics from a date inside the period, the whole period counts from then -
 the chip says "Month from 10/8" in amber - so that the balance still adds up.
 Nothing is ever extrapolated. A consumer that is newer than the period does not
 shorten it; its row and the remainder are amber, and a consumer without
-statistics (a sensor without a state class) is listed last with a dash.
+statistics in the period (unavailable, or a sensor without a state class) is
+left out of the filtered list; in the complete list, or with visibility
+_Always_, it stands last with a dash, or at its place
+if pinned.

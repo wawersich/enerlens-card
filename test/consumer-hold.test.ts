@@ -448,7 +448,7 @@ describe("pinned rows and the order of the list (REQ L-18)", () => {
     expect(keys(b)).toEqual(["pump", "wallbox", "oven", "dryer", "washer"]);
   });
 
-  it("keeps a pinned consumer without statistics at its place, the others after bottom (EM-12)", () => {
+  it("keeps a pinned consumer without statistics at its place, the others after bottom, in the full list (EM-12)", () => {
     const energy = normalizeConfig(raw([], {}));
     energy.energy = {
       consumers: {
@@ -464,8 +464,29 @@ describe("pinned rows and the order of the list (REQ L-18)", () => {
         row("washer", 500, { position: "bottom" }),
       ]),
       energy,
+      true,
     );
     expect(keys(b)).toEqual(["pump", "oven", "washer", "sauna"]);
+  });
+
+  it("filters a consumer without statistics unless it is held, pinned or not (EM-12, #50)", () => {
+    // A threshold of 0 W does not let it in: nothing known is not 0 kWh.
+    const energy = normalizeConfig(raw([], { min_consumer_w: 0 }));
+    const mark = { tier: 2, note: "" };
+    energy.energy = {
+      consumers: { "sensor.pump": mark, "sensor.sauna": mark, "sensor.wallbox": mark },
+    } as unknown as typeof energy.energy;
+    const b = buildBreakdown(
+      model([
+        row("oven", 2000),
+        row("sauna", null),
+        row("pump", null, { position: "top" }),
+        row("wallbox", null, { held: true }),
+      ]),
+      energy,
+    );
+    expect(keys(b)).toEqual(["oven", "wallbox"]);
+    expect(b.entries[1].powerUnknown).toBe(true);
   });
 
   it("gives the ring the same order as the list (R-2)", () => {

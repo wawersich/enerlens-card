@@ -12,6 +12,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   every consumer; the fields for the minimum power and the maximum of
   consumers now say so.
 
+### Fixed
+- **Energy view: consumers without statistics no longer appear in the filtered
+  list** (#50). A consumer with no data in the period stood there with a dash,
+  although the power view hides it. The complete list still shows it, as does
+  the visibility *Always*; the remainder stays amber.
+- **Editing the card in an energy view** no longer picks the list rows by the
+  live values for a few seconds: rows went missing or showed a wrong figure
+  until the next update.
+
 ## [1.6.0] - 2026-12-26
 
 ### Added

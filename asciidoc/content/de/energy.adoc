@@ -265,5 +265,7 @@ ab einem Datum im Zeitraum Statistik, zählt der ganze Zeitraum ab dann - der
 Chip zeigt „Monat ab 8.10." in Bernstein -, damit die Bilanz aufgeht.
 Hochgerechnet wird nie. Ein Verbraucher, der neuer ist als der Zeitraum, kürzt
 ihn nicht; seine Zeile und der Rest sind bernsteinfarben, und ein Verbraucher
-ohne Statistik (ein Sensor ohne Zustandsklasse) steht mit Strich am Ende der
-Liste.
+ohne Statistik im Zeitraum (nicht verfügbar oder ein Sensor ohne
+Zustandsklasse) fehlt in der gefilterten Liste; in der vollständigen Liste, oder
+mit Sichtbarkeit _Immer_, steht er mit Strich am Ende,
+angepinnt an seinem Platz.
