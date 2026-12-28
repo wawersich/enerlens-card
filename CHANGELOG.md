@@ -4,6 +4,16 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+- **The house value split into parts:** `nodes.house.split` draws a thin bar
+  under the house label, split into parts as long as their share - e.g. the
+  house itself, the heat pump and the car - with each part's figure below it
+  in its colour. Each part is an entity of its own (`entity`, `name`,
+  `color`); the card computes nothing. YAML only for now, the editor keeps it.
+  See *Extra values at the nodes*.
+
 ## [1.6.0] - 2026-12-26
 
 ### Added

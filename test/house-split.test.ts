@@ -5,7 +5,7 @@ import { ConfigError, type HomeAssistant, type RawConfig } from "../src/types";
 import { fakeMotion } from "./motion";
 
 /*
- * The house split (fork): under the house label a bar splits the house's
+ * The house split: under the house label a bar splits the house's
  * value into parts - house, heating and water, car - with their figures.
  */
 

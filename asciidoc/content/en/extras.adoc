@@ -59,6 +59,34 @@ those always look as in Home Assistant. And a node's own power entity used
 as an extra value is written the way Home Assistant writes it ("3800 W"),
 not the way the card does ("3.80 kW").
 
+== Splitting the house value
+
+`nodes.house.split` draws a thin bar under the house label, split into parts
+as long as their share, with each part's figure below it in its colour -
+for example the house itself, the heat pump and the car:
+
+[source,yaml]
+----
+nodes:
+  house:
+    split:
+      - { entity: sensor.house_only_energy_today, name: House, color: "#7abbe0" }
+      - { entity: sensor.heat_pump_energy_today, name: Heat pump, color: "#e68f4e" }
+      - { entity: sensor.wallbox_energy_today, name: Car, color: "#3a8df7" }
+----
+
+* Each part is an entity of its own, energy or power; the card adds nothing
+up and computes nothing - the parts should share a unit. The figures have one
+decimal and no unit, since the label above already has it; the tooltip names
+each part with its unit.
+* A part without a number is left out; with nothing above zero the bar is
+not drawn. Negative values count as zero.
+* `color` takes any CSS colour, without it the part is drawn in the line
+colour.
+* Like the other extra values it shows the current state, and
+`in_energy: false` hides it in the energy mode.
+* House only, YAML only for now: the editor keeps it as it is.
+
 In the editor: _Main entities: labels, icons & extra values_, one section per node - here solar,
 with today's yield in the circle and the forecast beside it:
 

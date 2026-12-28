@@ -383,6 +383,7 @@ function renderHits(
  */
 function renderSplit(
   parts: SplitPart[],
+  config: Config,
   hass: HomeAssistant,
   hidden: boolean,
 ): TemplateResult | string {
@@ -399,9 +400,11 @@ function renderSplit(
     minimumFractionDigits: 1,
     maximumFractionDigits: 1,
   });
-  const text = shown
-    .map((p) => `${p.name ?? p.entity} ${number.format(p.value)} ${p.unit}`)
-    .join(", ");
+  const text = nowText(
+    shown.map((p) => `${p.name ?? p.entity} ${number.format(p.value)} ${p.unit}`).join(", "),
+    config,
+    hass,
+  );
   return html`<div
     class="split"
     role="img"
@@ -469,7 +472,7 @@ function renderLabel(
         >${text}</span
       ></button>`;
   }
-  const split = options.split ? renderSplit(options.split, hass, hidden) : "";
+  const split = options.split ? renderSplit(options.split, config, hass, hidden) : "";
   if (!showName && !state && !suffix && !field && !split) return "";
   const lines = html`${showName ? html`<span class="label-name">${name}</span>` : ""}${
     state ? html`<span class="label-state">${state}</span>` : ""

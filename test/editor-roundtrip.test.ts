@@ -91,6 +91,13 @@ const RICH: RawConfig = {
     },
     grid: { show_state: false, label: { entity: "sensor.imp", prefix: "Bezug", decimals: 0 } },
     battery: { show_name: false, show_state: false, label: { entity: "sensor.rest", size: 60 } },
+    // YAML only: the editor has no field for the split and must keep it.
+    house: {
+      split: [
+        { entity: "sensor.house_only", name: "Haus", color: "#7abbe0" },
+        { entity: "sensor.heat_pump" },
+      ],
+    },
   },
 };
 
