@@ -4,7 +4,7 @@
  */
 import { type TemplateResult, html, nothing, svg } from "lit";
 import { arrowColor, resolveCssColor, socColor } from "../colors";
-import { formatExtra, formatPower, formatSoc } from "../format";
+import { formatExtra, formatPower, formatSoc, localeFor } from "../format";
 import { localize } from "../localize";
 import type {
   ColorKey,
@@ -21,6 +21,7 @@ import type {
   Reading,
   Segment,
   Signed,
+  SplitPart,
 } from "../types";
 import { DRAWN_CONNECTIONS, NODE_R, geometryFor, holesPathOf, nodePercentOf } from "./geometry";
 import { renderRing } from "./ring";
@@ -376,6 +377,56 @@ function renderHits(
 }
 
 /**
+ * The house split: a bar whose parts are as long as their share, the figures
+ * below in the parts' colours, without a unit: the label above has it. Parts without a
+ * number are left out; with nothing to show the bar is not drawn.
+ */
+function renderSplit(
+  parts: SplitPart[],
+  config: Config,
+  hass: HomeAssistant,
+  hidden: boolean,
+): TemplateResult | string {
+  const shown = parts.flatMap((part) => {
+    const stateObj = hass.states[part.entity];
+    const value = Number(stateObj?.state);
+    if (!stateObj || stateObj.state.trim() === "" || !Number.isFinite(value)) return [];
+    const unit = String(stateObj.attributes.unit_of_measurement ?? "");
+    return [{ ...part, value: Math.max(0, value), unit }];
+  });
+  const total = shown.reduce((sum, p) => sum + p.value, 0);
+  if (total <= 0) return "";
+  const number = new Intl.NumberFormat(localeFor(hass), {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  });
+  const text = nowText(
+    shown.map((p) => `${p.name ?? p.entity} ${number.format(p.value)} ${p.unit}`).join(", "),
+    config,
+    hass,
+  );
+  return html`<div
+    class="split"
+    role="img"
+    title=${text}
+    aria-label=${text}
+    style=${hidden ? "visibility:hidden" : ""}
+  >
+    <div class="split-bar">
+      ${shown.map((p) => html`<span style="flex-grow:${p.value};background:${p.color ?? "var(--el-line)"}"></span>`)}
+    </div>
+    <div class="split-values">
+      ${shown.map(
+        (p, i) =>
+          html`${i > 0 ? html`<span class="split-sep">·</span>` : ""}<span style="color:${p.color ?? "inherit"}"
+              >${number.format(p.value)}</span
+            >`,
+      )}
+    </div>
+  </div>`;
+}
+
+/**
  * The label block: the extra field next to the circle, then name, state word
  * and "calculated" further out - above the circle for solar, so the field
  * comes last, below it for the others, so it comes first (REQ Z-3, Z-4). "Netz · Einspeisung" is split onto two lines: a
@@ -421,11 +472,12 @@ function renderLabel(
         >${text}</span
       ></button>`;
   }
-  if (!showName && !state && !suffix && !field) return "";
+  const split = options.split ? renderSplit(options.split, config, hass, hidden) : "";
+  if (!showName && !state && !suffix && !field && !split) return "";
   const lines = html`${showName ? html`<span class="label-name">${name}</span>` : ""}${
     state ? html`<span class="label-state">${state}</span>` : ""
   }${suffix ? html`<span class="label-state derived">${suffix}</span>` : ""}`;
-  return html`<div class="label">${above ? html`${lines}${extra}` : html`${extra}${lines}`}</div>`;
+  return html`<div class="label">${above ? html`${lines}${extra}` : html`${extra}${split}${lines}`}</div>`;
 }
 
 export function buildNodeViews(

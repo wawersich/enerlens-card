@@ -56,6 +56,7 @@ import {
   type RingAnimation,
   type SocStop,
   type SourceSpec,
+  type SplitPart,
   type ViewMode,
 } from "./types";
 
@@ -1195,7 +1196,9 @@ const NODE_OPTION_KEYS: ReadonlySet<string> = new Set([
   "inside",
   "label",
   "in_energy",
+  "split",
 ]);
+const SPLIT_PART_KEYS: ReadonlySet<string> = new Set(["entity", "name", "color"]);
 const FIELD_KEYS: Record<"inside" | "label", ReadonlySet<string>> = {
   inside: new Set(["entity", "position", "decimals", "size", "weight"]),
   label: new Set(["entity", "prefix", "decimals", "size", "weight"]),
@@ -1265,6 +1268,32 @@ function readExtraField(
   return { ...common, prefix: prefix || undefined };
 }
 
+/**
+ * The parts of the house split. A part without an entity is an editor state
+ * and is dropped with a word, like an extra field without one (REQ E-1).
+ */
+function readSplit(value: unknown, field: string, hass?: HomeAssistant): SplitPart[] | undefined {
+  if (isUnset(value)) return undefined;
+  if (!Array.isArray(value)) throw fail("error.config.list", field, hass);
+  const parts: SplitPart[] = [];
+  value.forEach((item, i) => {
+    const at = `${field}[${i}]`;
+    const raw = requireRecord(item, at, hass);
+    warnUnknownIn(raw, SPLIT_PART_KEYS, at, hass);
+    const entity = typeof raw.entity === "string" ? raw.entity.trim() : "";
+    if (!entity) {
+      console.warn(localize("error.config.extra_no_entity", hass, { field: at }));
+      return;
+    }
+    parts.push({
+      entity,
+      name: readString(raw.name, `${at}.name`, hass),
+      color: readString(raw.color, `${at}.color`, hass),
+    });
+  });
+  return parts.length > 0 ? parts : undefined;
+}
+
 /** Names and state words on, no extra fields - the card as it always was. */
 export function defaultNodes(): Record<NodeKey, NodeOptions> {
   return Object.fromEntries(
@@ -1305,6 +1334,10 @@ function readNodes(value: unknown, hass?: HomeAssistant): Record<NodeKey, NodeOp
     options.label = readExtraField(entry.label, "label", `${field}.label`, hass) as
       | LabelField
       | undefined;
+    if (key === "house") options.split = readSplit(entry.split, `${field}.split`, hass);
+    else if (!isUnset(entry.split)) {
+      console.warn(localize("error.config.not_for_node", hass, { field: `${field}.split` }));
+    }
   }
   return nodes;
 }
@@ -1315,8 +1348,10 @@ export function collectExtraIds(config: Config): string[] {
   for (const key of NODE_KEYS) {
     // Without a battery there is no node to show its field.
     if (key === "battery" && config.sources.battery.kind === "absent") continue;
-    const { inside, label } = config.nodes[key];
-    for (const id of [inside?.entity, label?.entity]) if (id && !ids.includes(id)) ids.push(id);
+    const { inside, label, split } = config.nodes[key];
+    const parts = (split ?? []).map((p) => p.entity);
+    for (const id of [inside?.entity, label?.entity, ...parts])
+      if (id && !ids.includes(id)) ids.push(id);
   }
   // The text values of the rows, read the same way (LZ-6).
   const rows = [...config.consumers.map((c) => c.indicators), config.rest?.indicators];

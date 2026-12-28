@@ -471,6 +471,15 @@ export interface RawNodeOptions {
   label?: RawExtraField;
   /** The extra fields stay in the energy mode, with the value of now (LZ-11). */
   in_energy?: boolean;
+  /** House only: a bar under the label splitting its value into parts. */
+  split?: RawSplitPart[];
+}
+
+/** One part of the house split as written in YAML. */
+export interface RawSplitPart {
+  entity?: string;
+  name?: string;
+  color?: string;
 }
 
 // ---------------------------------------------------------------------------
@@ -834,6 +843,15 @@ export interface NodeOptions {
   label?: LabelField;
   /** The extra fields stay in the energy mode, with the value of now (LZ-11). */
   inEnergy: boolean;
+  /** House only: parts of the house value, drawn as a bar under the label. */
+  split?: SplitPart[];
+}
+
+/** One part of the house split: an energy or power sensor with its colour. */
+export interface SplitPart {
+  entity: string;
+  name?: string;
+  color?: string;
 }
 
 /** Colour keys of the extra fields; the battery has no inside field. */

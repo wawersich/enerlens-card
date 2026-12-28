@@ -61,6 +61,34 @@ stehen immer so da wie in Home Assistant. Und die eigene Leistungs-Entität
 eines Knotens als Zusatzwert erscheint im Format von Home Assistant
 („3800 W“), nicht in dem der Karte („3,80 kW“).
 
+== Den Hauswert aufteilen
+
+`nodes.house.split` zeichnet unter der Beschriftung des Hauses einen schmalen
+Balken, geteilt in Teile so lang wie ihr Anteil, darunter die Zahl jedes Teils
+in seiner Farbe – zum Beispiel das Haus selbst, die Wärmepumpe und das Auto:
+
+[source,yaml]
+----
+nodes:
+  house:
+    split:
+      - { entity: sensor.house_only_energy_today, name: Haus, color: "#7abbe0" }
+      - { entity: sensor.heat_pump_energy_today, name: Wärmepumpe, color: "#e68f4e" }
+      - { entity: sensor.wallbox_energy_today, name: Auto, color: "#3a8df7" }
+----
+
+* Jeder Teil ist eine eigene Entität, Energie oder Leistung; die Karte
+summiert nichts und rechnet nichts – die Teile sollten dieselbe Einheit haben.
+Die Zahlen haben eine Nachkommastelle und keine Einheit, die steht schon in
+der Beschriftung darüber; der Tooltip nennt jeden Teil mit Einheit.
+* Ein Teil ohne Zahl fällt weg; ist nichts über null, fehlt der Balken.
+Negative Werte zählen als null.
+* `color` nimmt jede CSS-Farbe, ohne sie wird der Teil in der Linienfarbe
+gezeichnet.
+* Wie die anderen Zusatzwerte zeigt er den aktuellen Zustand, und
+`in_energy: false` blendet ihn im Energie-Modus aus.
+* Nur am Haus und vorerst nur in YAML: der Editor lässt ihn, wie er ist.
+
 Im Editor: _Basis-Entitäten: Beschriftung, Icons & Zusatzwerte_, ein Abschnitt je Knoten – hier die
 PV mit dem Ertrag im Kreis und der Prognose am Kreis:
 
